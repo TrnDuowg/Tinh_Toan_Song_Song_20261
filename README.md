@@ -5,9 +5,6 @@ Dự án thực hiện theo yêu cầu học phần **Tính toán song song (k�
 - **Bài A1 (chung):** Tính tích vô hướng 2 vector (tuần tự, tuần tự SIMD, và các phương án OpenMP: `false_sharing`, `padded`, `reduction`).
 - **Bài A2 (Chủ đề 6):** K-means song song hóa bước gán cụm và cập nhật tâm; đối chiếu các phương án xử lý tranh chấp (`critical`, `atomic`, `thread_local`, `fused_padded_simd`), phương pháp khởi tạo (`Forgy` vs `K-means++`) và chất lượng hội tụ (`SSE`).
 
-## Thành viên nhóm
-- **Thành viên 1:** Dương (`TrnDuowg`)
-- **Thành viên 2:** Quỳnh Anh
 
 ## Cấu trúc thư mục
 ```text
