@@ -1,0 +1,31 @@
+# Build artifacts
+build/
+bin/
+*.o
+*.d
+*.exe
+*.out
+
+# Large datasets and binaries (keep small test samples)
+*.bin
+!data/sample/*.bin
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# Credentials, secrets, and local reference PDF at repo root
+kaggle.json
+.env
+.env.*
+/*.pdf
+
+# Python and editor files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

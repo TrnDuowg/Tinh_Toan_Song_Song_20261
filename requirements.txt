@@ -1,0 +1,5 @@
+# Python dependencies for data preparation (scripts/prepare_kaggle.py, gen_large_synthetic.py)
+# and benchmark analysis/plotting (scripts/plot_results.py)
+numpy>=1.26,<3.0
+pandas>=2.1,<3.0
+matplotlib>=3.8,<4.0
