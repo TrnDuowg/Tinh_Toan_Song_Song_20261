@@ -2,6 +2,12 @@
 
 Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thực hiện bài tập lớn theo yêu cầu minh bạch học thuật (Mục B.2). Mỗi mục cần gắn với Pull Request hoặc mã commit tương ứng.
 
+## Phạm vi sử dụng AI
+- **Vai trò của AI trong bài tập lớn (chỉ dùng tham khảo và hỗ trợ có kiểm soát):**
+  - **Nhóm dùng AI để:** Tra cứu khái niệm và cấu trúc chuẩn (PCAM, OpenMP, tránh false sharing); phản biện kế hoạch thí nghiệm OFAT; gợi ý ca kiểm thử biên; giải thích lỗi biên dịch/sanitizer; tham khảo mẫu cấu hình ban đầu (`.gitignore`, `.gitattributes`, `CONTRIBUTING.md`, mẫu PR) và tham khảo gợi ý cho một vài đoạn mã kỹ thuật nhỏ.
+  - **Nhóm trực tiếp tự làm:** Dương và Quỳnh Anh tự viết mã nguồn thuật toán A1 & A2, tự xây dựng script xử lý dữ liệu/đo đạc/biểu đồ, tự đọc hiểu và chỉnh sửa lại mọi đoạn tham khảo, tự chạy toàn bộ bộ test (`make test`, `make asan`), trực tiếp thu số liệu thực nghiệm trên WSL2 và viết Báo cáo/Slide.
+  - **Không sử dụng AI cho:** Giao AI viết trọn gói thuật toán hoặc toàn bộ bài tập lớn; dùng AI tạo số liệu, log hay biểu đồ giả; che giấu việc sử dụng AI; đưa khóa truy cập (`kaggle.json`, `.env*`) hay thông tin cá nhân lên dịch vụ công cộng.
+
 ## Lịch sử
 
 ### 1
@@ -11,10 +17,22 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Mục đích: Thiết kế quy trình PCAM định hướng, lập kế hoạch thực nghiệm OFAT, phản biện cấu trúc dự án/Makefile/Git và dựng khung thư mục ban đầu (`T01`).
 - Prompt hoặc tóm tắt prompt: Thảo luận phương án thiết kế PCAM và lịch 23 ngày cho bài A1 (tích vô hướng) và A2 Chủ đề 6 (K-means song song); phản biện tính hợp lệ của bảng theo dõi tiến độ, cấu trúc thư mục, cờ biên dịch và quy trình nhánh Git; dựng bộ tệp khung ban đầu.
 - Kết quả: Chốt kế hoạch thực nghiệm OFAT, bảng theo dõi Google Sheet 1 tab, và khung thư mục ban đầu (`.gitignore`, `.gitattributes`, `README.md`, `THIRD_PARTY_NOTICES.md`, `AI_USAGE.md`, `CONTRIBUTIONS.md`, `requirements.txt`).
-- Phần đã sử dụng: Toàn bộ cấu trúc thư mục và các tệp cấu hình/tài liệu khung ban đầu của `T01`.
-- Chỉnh sửa của nhóm: Điều chỉnh lịch thực tế từ 02/12 đến 25/12, chốt bộ dữ liệu Kaggle *Electric Motor Temperature*, tách nhánh `duong` và `quynhanh` làm việc qua Merge Commit.
+- Phần đã sử dụng: Cấu trúc thư mục và các tệp cấu hình/tài liệu khung ban đầu của `T01`.
+- Chỉnh sửa của nhóm: Điều chỉnh lịch thực tế từ 02/12 đến 25/12, đổi tiêu đề sang bài tập lớn, tách nhánh `duong` và `quynhanh` làm việc qua Merge Commit, tiếp tục thảo luận chốt bộ dữ liệu cho A2 trước khi viết `T02`.
 - Kiểm chứng: Rà soát thủ công cây thư mục, kiểm tra các mẫu loại trừ trong `.gitignore` (chặn dữ liệu lớn, `kaggle.json`, `.env*`, PDF tham khảo ở thư mục gốc nhưng giữ `data/sample/*.bin`).
-- Commit/issue liên quan: `[Cập nhật sau khi push T01]`
+- Commit/issue liên quan: `025cf37`
+
+### 2
+- Thời gian: 2026-12-06
+- Người sử dụng: Dương (`TrnDuowg`)
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Chuẩn hóa quy trình commit, quy chuẩn biên dịch C++17/OpenMP và mẫu mô tả Pull Request trên GitHub.
+- Prompt hoặc tóm tắt prompt: Tạo tệp `CONTRIBUTING.md` và mẫu mô tả Pull Request phù hợp với dự án C++17 + OpenMP (loại bỏ các quy tắc nội bộ không cần thiết), cập nhật lại phân công cùng viết Báo cáo và làm Slide cho cả hai thành viên.
+- Kết quả: Tạo `CONTRIBUTING.md`, `.github/pull_request_template.md`, và cập nhật `CONTRIBUTIONS.md`, `AI_USAGE.md`.
+- Phần đã sử dụng: Toàn bộ mẫu `CONTRIBUTING.md` và `.github/pull_request_template.md` sau khi đối chiếu với yêu cầu B.1/B.2.
+- Chỉnh sửa của nhóm: Bỏ các thuật ngữ nội bộ khỏi quy chuẩn nhóm, giữ phần làm Báo cáo và Slide là công việc chung của cả Dương và Quỳnh Anh.
+- Kiểm chứng: Kiểm tra lại `git status`, xác nhận nội dung checklist khớp với cấu trúc C++17/OpenMP (`default(none)`, không `-ffast-math`, `make test`, `make asan`).
+- Commit/issue liên quan: `e92dca7` (và PR/commit cập nhật `AI_USAGE.md`, `CONTRIBUTIONS.md`)
 
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
