@@ -60,6 +60,9 @@ KMEANS_MPI_READY := $(if $(filter 3,$(words $(wildcard $(KMEANS_MPI_SRCS)))),1,)
 TEST_DOT_SRCS    := tests/test_dot.cpp src/dot/dot_seq.cpp src/dot/dot_seq_simd.cpp src/dot/dot_omp.cpp
 TEST_DOT_READY   := $(if $(filter 4,$(words $(wildcard $(TEST_DOT_SRCS)))),1,)
 
+TEST_KMEANS_BASE_SRCS  := tests/test_kmeans_base.cpp src/kmeans/kmeans_init.cpp src/kmeans/kmeans_seq.cpp src/kmeans/kmeans_seq_simd.cpp
+TEST_KMEANS_BASE_READY := $(if $(filter 4,$(words $(wildcard $(TEST_KMEANS_BASE_SRCS)))),1,)
+
 TEST_KMEANS_SRCS  := tests/test_kmeans.cpp src/kmeans/kmeans_init.cpp src/kmeans/kmeans_seq.cpp src/kmeans/kmeans_seq_simd.cpp src/kmeans/kmeans_omp.cpp
 TEST_KMEANS_READY := $(if $(filter 5,$(words $(wildcard $(TEST_KMEANS_SRCS)))),1,)
 
@@ -98,6 +101,7 @@ ASAN_TARGETS := \
 
 TEST_PREREQS := \
     $(if $(TEST_COMMON_SRC),bin/test/test_common_seq$(EXE) bin/test/test_common_seq_simd$(EXE) bin/test/test_common_omp$(EXE) bin/test/test_common_debug$(EXE),) \
+    $(if $(TEST_KMEANS_BASE_READY),bin/test/test_kmeans_base$(EXE) bin/test/test_kmeans_base_debug$(EXE),) \
     $(if $(TEST_DOT_READY),bin/test/test_dot$(EXE),) \
     $(if $(TEST_KMEANS_READY),bin/test/test_kmeans$(EXE),)
 
@@ -213,6 +217,18 @@ build/test/kmeans/kmeans_init.o: src/kmeans/kmeans_init.cpp
 	@$(call MKDIR_P,$(@D))
 	$(CXX) $(CXXFLAGS_OMP) -c $< -o $@
 
+build/test/kmeans/test_kmeans_base.o: tests/test_kmeans_base.cpp
+	@$(call MKDIR_P,$(@D))
+	$(CXX) $(CXXFLAGS_OMP) -c $< -o $@
+
+bin/test/test_kmeans_base$(EXE): build/test/kmeans/test_kmeans_base.o build/test/kmeans/kmeans_init.o build/test/kmeans/kmeans_seq.o build/test/kmeans/kmeans_seq_simd.o
+	@$(call MKDIR_P,$(@D))
+	$(CXX) $^ -o $@ $(LDFLAGS_OMP)
+
+bin/test/test_kmeans_base_debug$(EXE): $(patsubst %.cpp,build/debug/%.o,$(TEST_KMEANS_BASE_SRCS))
+	@$(call MKDIR_P,$(@D))
+	$(CXX) $^ -o $@ $(LDFLAGS_DEBUG)
+
 build/test/kmeans/test_kmeans.o: tests/test_kmeans.cpp
 	@$(call MKDIR_P,$(@D))
 	$(CXX) $(CXXFLAGS_OMP) -c $< -o $@
@@ -234,6 +250,12 @@ ifneq ($(TEST_DOT_READY),)
 	$(call RUN_BIN,bin/test/test_dot$(EXE))
 else
 	@echo [INFO] tests/test_dot.cpp or A1 sources not present yet; skipping test_dot
+endif
+ifneq ($(TEST_KMEANS_BASE_READY),)
+	$(call RUN_BIN,bin/test/test_kmeans_base$(EXE))
+	$(call RUN_BIN,bin/test/test_kmeans_base_debug$(EXE))
+else
+	@echo [INFO] tests/test_kmeans_base.cpp or T15 sources not present yet; skipping test_kmeans_base
 endif
 ifneq ($(TEST_KMEANS_READY),)
 	$(call RUN_BIN,bin/test/test_kmeans$(EXE))
