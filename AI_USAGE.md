@@ -112,5 +112,17 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Biên dịch và chạy thử chương trình C++17 + OpenMP với `-std=c++17 -O3 -march=native -Wall -Wextra -Werror -fopenmp` cho kết quả `_OPENMP=202111`, `max_threads=16`, `sum=16`; xác nhận `git status` sạch, không sót dữ liệu lớn.
 - Commit/issue liên quan: `1057940`, `857fc84` (trên nhánh `quynhanh`)
 
+### QA2
+- Thời gian: 2026-12-07
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Lập kế hoạch Bài A2 và viết các script chuẩn bị dữ liệu độc lập với mã C++ (`scripts/binfmt.py`, `scripts/gen_large_synthetic.py`, `scripts/prepare_kaggle.py`) cùng dữ liệu mẫu `data/sample/`.
+- Prompt hoặc tóm tắt prompt: Đọc `docs/interface_contract.md`, `CONTRIBUTIONS.md` và bảng kế hoạch, xác định task A2 của Quỳnh Anh, rồi viết script sinh dữ liệu tổng hợp và tiền xử lý Kaggle đúng mục 2.3 của hợp đồng.
+- Kết quả: Ba script Python và hai tệp mẫu tổng hợp 2000×12 (`uniform`, `skewed`), mỗi tệp 192024 byte. Thêm `data/sample/motor_sample.bin` (2000×12, 2000 dòng đầu của dữ liệu Kaggle đã z-score và xáo trộn, seed 42).
+- Phần đã sử dụng: Toàn bộ mã script sau khi Quỳnh Anh rà soát; tệp mẫu sinh bằng `gen_large_synthetic.py --n 2000 --d 12 --k 4 --std 0.5 --seed 42` (`--dist uniform` hoặc `skewed`); chạy lại đúng lệnh này cho kết quả trùng từng byte.
+- Chỉnh sửa của nhóm: Rà soát PR #7 và chạy `prepare_kaggle.py` trên `data/raw/measures_v2.csv` thật (`N = 1,330,816`, `D = 12`, thoát mã `0`, sinh 6 tệp `.bin` và `electric_motor_stats.json`). Theo nhận xét review, sửa: ghi `.bin` bằng `arr.tofile` (không nhân đôi bộ nhớ), tạo thư mục cha cho `--out`, từ chối `--std inf`, báo gọn khi CSV rỗng hoặc có ô không phải số.
+- Kiểm chứng: Đọc lại `.bin` bằng `binfmt.read_bin` (kiểm tra magic, version, kích thước, `isfinite`); xác nhận tính tất định theo seed, tổng kích thước cụm `skewed` bằng `N`; chạy `prepare_kaggle.py` trên CSV giả 3000 dòng. Sau review: các ca biên mới (`--std inf`, `--out` thư mục chưa có, CSV thiếu cột/ô chữ) trả mã lỗi gọn thay vì traceback.
+- Commit/issue liên quan: `e142e9a`, `91d7776`, `9d0aec3`, `17cbeac`, `9b76a25` và Pull Request #7 (nhánh `quynhanh`).
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
