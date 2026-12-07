@@ -56,7 +56,19 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Phần đã sử dụng: Đặc tả mở rộng giao diện MPI và lược đồ JSON/CSV cập nhật trong `docs/interface_contract.md`.
 - Chỉnh sửa của nhóm: Giới hạn gói MPI đúng 2 thí nghiệm đối chiếu trọng tâm (`E17`, `E18`), tách target biên dịch `mpi` không liên kết `-fopenmp`, giữ nguyên hạn nộp `21/12/2026` và tỷ lệ phân công.
 - Kiểm chứng: Kiểm tra cú pháp cấu trúc dữ liệu hợp đồng bằng `g++ -std=c++17 -O3 -Wall -Wextra -Werror -fsyntax-only` (`exit code 0`); biên dịch và chạy thử các hàm tập thể MS-MPI (`MPI_Bcast`, `MPI_Scatterv`, `MPI_Allreduce` với `MPI_UINT64_T`, `MPI_Reduce`) bằng `mpiexec.exe -n 4` đạt `exit code 0`.
-- Commit/issue liên quan: Commit và merge `docs/interface_contract.md` mở rộng MPI vào nhánh `main` (`T02`)
+- Commit/issue liên quan: `ebeb1bb` (`218af1b` trên `main`)
+
+### 5
+- Thời gian: 2026-12-07
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Đồng bộ hoàn toàn `CONTRIBUTIONS.md`, `README.md` và rubric `R09`/`R12` trên Google Sheet với `docs/interface_contract.md` và bảng WBS/OFAT sau khi đối chiếu chéo toàn repo.
+- Prompt hoặc tóm tắt prompt: Khớp phân công `omp_fused_padded_simd` (`T21`) & OFAT A2 cho Dương, A1 + dữ liệu + `plot_results.py` cho Quỳnh Anh; thống nhất `scripts/run_benchmarks.py`, cập nhật hạn `21/12/2026`, giữ tỷ lệ dự kiến `50% / 50%` trong `CONTRIBUTIONS.md`, bổ sung máy A1 (`i7-13620H`) và nhánh MPI trong `README.md`.
+- Kết quả: Cập nhật `CONTRIBUTIONS.md`, `README.md` và `R09`/`R12` trên `KeHoach_TheoDoi`.
+- Phần đã sử dụng: Nội dung đồng bộ các đầu mục phân công, cấu hình 2 máy chuẩn và đường dẫn script `scripts/run_benchmarks.py`.
+- Chỉnh sửa của nhóm: Giữ nguyên tỷ lệ `50% / 50%` ở `CONTRIBUTIONS.md`, cập nhật chính xác GitHub ID `hoquynhanh060705-netizen`, và loại bỏ hoàn toàn dấu vết cũ (`run_benchmarks.sh`, `24/12/2026`).
+- Kiểm chứng: Quét đối chiếu chuỗi cũ trên toàn repo (`CONTRIBUTIONS.md`, `README.md`, `docs/`, `.github/`) không còn `run_benchmarks.sh`, `24/12`, `[Cập nhật GitHub ID]`; kiểm tra Google Sheet không còn `run_benchmarks.sh`.
+- Commit/issue liên quan: Commit và merge bản đồng bộ `CONTRIBUTIONS.md` / `README.md` lên `main`
 
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
