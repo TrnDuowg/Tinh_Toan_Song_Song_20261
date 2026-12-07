@@ -14,11 +14,12 @@ data/raw/*
 data/processed/*
 !data/processed/.gitkeep
 
-# Credentials, secrets, and local reference PDF at repo root
+# Credentials, secrets, and local reference PDFs
 kaggle.json
 .env
 .env.*
 /*.pdf
+tai_lieu_tham_khao/
 
 # Python and editor files
 __pycache__/
