@@ -122,6 +122,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Đọc lại trực tiếp `KeHoach_TheoDoi!A136:I140` và kiểm tra dòng `CONTRIBUTIONS.md` khớp hoàn toàn từng tên tệp/hàm với WBS (`T09..T14`, `T38`).
 - Commit/issue liên quan: Commit đồng bộ `CONTRIBUTIONS.md` trên nhánh `duong` và merge vào `main`
 
+### D10
+- Thời gian: 2026-12-07
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Triển khai biến thể `kmeans_omp_thread_local` (`T19`), bộ kiểm thử tích hợp/biên Bài A2 `tests/test_kmeans.cpp` (`T18`), và bổ sung target `test_*_asan` cùng GitHub Actions CI chạy `ASan`/`UBSan` trên Linux.
+- Prompt hoặc tóm tắt prompt: Hiện thực hóa `src/kmeans/kmeans_omp.cpp` (`OmpThreadLocal` 2 pha với `default(none)`, `schedule(runtime)`, bộ đệm căn lề 64 byte theo luồng, bọc `#ifdef _OPENMP`), xây dựng `tests/test_kmeans.cpp` kiểm định `T15` + `T19`, review 5 trục + phản biện đối kháng, và dựng `.github/workflows/ci.yml` + `Makefile` (`test_kmeans_debug`, `test_asan`) để chạy ASan/UBSan trên `ubuntu-latest`.
+- Kết quả: Tạo `src/kmeans/kmeans_omp.cpp` (`T19`), `tests/test_kmeans.cpp` (`T18`), `.github/workflows/ci.yml`, và cập nhật `Makefile` (`test_kmeans_debug`, `test_*_asan`, `test_asan`) + `.gitattributes` (`*.yml`/`*.yaml` `eol=lf`).
+- Phần đã sử dụng: Khung 2 pha `t_assign_ms` / `t_update_ms` của `run_kmeans_omp_thread_local` (`Aligned64Allocator` bội số 64 byte), bộ test `tests/test_kmeans.cpp` cùng workflow CI `ubuntu-latest` (`seq`, `seq_simd`, `omp`, `mpi`, `debug`, `asan`, `test`, `test_asan`, `test_mpi`).
+- Chỉnh sửa của nhóm: Rà soát thay bộ đệm `std::vector` lồng nhau bằng bộ đệm phẳng liên tục căn lề 64 byte (`Aligned64Allocator` + bước 8 phần tử) tránh cả chia sẻ dòng cache lẫn UB con trỏ đối tượng con dưới UBSan, giới hạn số bộ đệm theo `omp_get_thread_limit()`, bảo toàn bất biến `t_compute_ms >= t_assign_ms + t_update_ms + t_comm_ms`, bổ sung oracle kiểm tra độc lập tâm/nhãn/SSE và ca `InitMethod::KMeansPP`, gắn `test_kmeans_debug` + `test_asan` vào `Makefile`, lọc phần mở rộng văn bản ở bước kiểm tra LF của `ci.yml` để không quét nhầm file nhị phân trong `docs/`/`__pycache__`, và giữ `cancel-in-progress` chỉ cho nhánh phụ.
+- Kiểm chứng: Chạy sạch trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`): `mingw32-make clean`, `mingw32-make seq seq_simd omp mpi debug`, `mingw32-make test` (`9/9` binary gồm `test_kmeans` và `test_kmeans_debug` đều `[PASS]`), `mingw32-make test_mpi` (`[PASS] ranks=2, 4`), `mingw32-make -n asan` & `mingw32-make -n test_asan` (`exit 0`), kiểm tra `CR = 0` trên toàn bộ tệp tạo/sửa; riêng `make test_asan` chờ chạy thực tế trên GitHub Actions `ubuntu-latest` khi push.
+- Commit/issue liên quan: Nhánh `duong` (`T18`, `T19`, CI `ASan`/`UBSan`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1

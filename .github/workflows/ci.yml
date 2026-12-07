@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - duong
+      - quynhanh
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install C++ toolchain and OpenMPI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ make openmpi-bin libopenmpi-dev
+
+      - name: Verify LF line endings on text sources
+        run: |
+          python3 - <<'EOF'
+          import pathlib
+          import sys
+
+          text_exts = {
+              ".c", ".cc", ".cpp", ".h", ".hpp",
+              ".py", ".md", ".txt", ".sh",
+              ".yml", ".yaml", ".json", ".csv",
+          }
+          root_files = [
+              pathlib.Path("Makefile"),
+              pathlib.Path("AI_USAGE.md"),
+              pathlib.Path("CONTRIBUTIONS.md"),
+              pathlib.Path("README.md"),
+              pathlib.Path("requirements.txt"),
+          ]
+          bad = []
+          for p in root_files:
+              if p.is_file() and b"\r" in p.read_bytes():
+                  bad.append(str(p))
+
+          for folder in ("src", "tests", "scripts", "docs", ".github"):
+              base = pathlib.Path(folder)
+              if not base.exists():
+                  continue
+              for p in base.rglob("*"):
+                  if not p.is_file():
+                      continue
+                  if "__pycache__" in p.parts:
+                      continue
+                  if p.suffix.lower() in text_exts and b"\r" in p.read_bytes():
+                      bad.append(str(p))
+
+          if bad:
+              print("CRLF detected:", bad, file=sys.stderr)
+              sys.exit(1)
+          print("[OK] All checked text files use LF")
+          EOF
+
+      - name: Build all Linux targets (seq, seq_simd, omp, mpi, debug, asan)
+        run: make clean && make -j"$(nproc)" seq seq_simd omp mpi debug asan
+
+      - name: Run unit and integration tests
+        run: make test
+
+      - name: Run ASan and UBSan tests
+        env:
+          ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: make test_asan
+
+      - name: Run MPI tests
+        env:
+          OMPI_MCA_rmaps_base_oversubscribe: "1"
+          PRTE_MCA_rmaps_default_mapping_policy: ":oversubscribe"
+        run: make test_mpi
+
+      - name: Verify Python scripts syntax
+        run: python3 -m py_compile scripts/*.py
