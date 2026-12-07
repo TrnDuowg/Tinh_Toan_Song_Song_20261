@@ -86,6 +86,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Kiểm tra không còn dấu vết xung đột Git (`<<<<<<<`, `=======`, `>>>>>>>`) trên toàn bộ tệp đã merge; đọc kiểm Google Sheet (`B20 = 0`, đủ log B.1/B.2).
 - Commit/issue liên quan: Merge Commit nhánh `origin/quynhanh` vào `main` (`T08`)
 
+### D7
+- Thời gian: 2026-12-07
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Triển khai `Makefile` và thư viện dùng chung `src/common/` (`bin_io.hpp`, `timer.hpp`, `memory.hpp`, `cli.hpp`) kèm bộ kiểm thử đơn vị và hợp đồng cho `T03`.
+- Prompt hoặc tóm tắt prompt: Hiện thực hóa `T03` đúng đặc tả `docs/interface_contract.md` (§1–§5) và `docs/contributing_guide.md`: tách 6 target biên dịch (`seq`, `seq_simd`, `omp`, `mpi`, `debug`, `asan`) + `test` / `test_mpi`, kiểm tra 24-byte `BinHeader`, cắt lát `limit_n/limit_d` + lọc `NaN`/`Inf`, bộ đếm `steady_clock`, `Peak RSS` (`GetProcessMemoryInfo` / `VmHWM`), bộ phân tích CLI chuẩn exit code `0/1/2/3`, sau đó review 5 trục và vá 2 lỗi nhỏ trong `cli.hpp`.
+- Kết quả: Tạo `Makefile`, `src/common/{bin_io,timer,memory,cli}.hpp`, `tests/test_common.cpp` và `tests/test_common_mpi.cpp` đều ở định dạng LF (`CR = 0`).
+- Phần đã sử dụng: Khung `Makefile` đa target Windows/Linux, mã cài đặt `src/common/` và bộ test tương ứng.
+- Chỉnh sửa của nhóm: Bổ sung kiểm tra `errno == ERANGE` (bắt underflow `--tol 1e-400` theo chuẩn Red->Green TDD), reset `opts.schedule = OmpScheduleKind::Static` ở nhánh `BuildTarget::Mpi` trong `cli.hpp`, và thêm ca kiểm thử tương ứng trong `tests/test_common.cpp` và `tests/test_common_mpi.cpp`.
+- Kiểm chứng: Chạy trực tiếp trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`) qua sạch `mingw32-make seq seq_simd omp mpi debug`, `mingw32-make test` (`[PASS]` trên `seq`, `seq_simd`, `omp`, `debug`), `mingw32-make test_mpi` (`[PASS]` ở `ranks=2` và `ranks=4`), và `mingw32-make -n asan`.
+- Commit/issue liên quan: Commit & merge `T03` trên nhánh `duong` vào `main`
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1
