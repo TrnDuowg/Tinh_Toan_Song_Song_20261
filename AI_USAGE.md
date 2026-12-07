@@ -110,6 +110,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: `mingw32-make clean && mingw32-make seq seq_simd omp mpi debug && mingw32-make test && mingw32-make test_mpi` trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`) đều PASS (`test_common` trên 4 target, `test_kmeans_base` ở cả `-O3` tách cờ lẫn `_GLIBCXX_DEBUG`, và `test_common_mpi` ở `ranks=2, 4`).
 - Commit/issue liên quan: Commit & merge `T07` và `T15` trên nhánh `duong` vào `main`
 
+### D9
+- Thời gian: 2026-12-07
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Đồng bộ `CONTRIBUTIONS.md` và bảng tóm tắt Mục 9 trên Google Sheet khớp với phần điều chỉnh phân công `T09` (`dot_seq`, `dot_seq_simd`) Quỳnh Anh vừa cập nhật trên `KeHoach_TheoDoi`.
+- Prompt hoặc tóm tắt prompt: Đối chiếu trực tiếp từng đầu mục `T09–T14`, `T38`, `E01–E04`, `E17` trên `KeHoach_TheoDoi`, giữ nguyên các phần Quỳnh Anh không chuyển (`T10`, `T12` vẫn của Dương) và cập nhật khớp `CONTRIBUTIONS.md` cùng mô tả Mục 9 trên Sheet.
+- Kết quả: Chuyển `dot_seq`, `dot_seq_simd` từ hàng của Dương sang hàng của Quỳnh Anh trong `CONTRIBUTIONS.md` và cập nhật `KeHoach_TheoDoi!I137:I138`.
+- Phần đã sử dụng: Đối chiếu diff phân công giữa Google Sheet `KeHoach_TheoDoi` và `CONTRIBUTIONS.md`.
+- Chỉnh sửa của nhóm: Giữ nguyên toàn bộ tỷ lệ dự kiến (`50% / 50%`) và giữ nguyên các đầu việc khác (`T10`, `T12` của Dương; `T11`, `T13`, `T14`, `T38` của Quỳnh Anh) đúng theo bảng WBS hiện hành trên Sheet.
+- Kiểm chứng: Đọc lại trực tiếp `KeHoach_TheoDoi!A136:I140` và kiểm tra dòng `CONTRIBUTIONS.md` khớp hoàn toàn từng tên tệp/hàm với WBS (`T09..T14`, `T38`).
+- Commit/issue liên quan: Commit đồng bộ `CONTRIBUTIONS.md` trên nhánh `duong` và merge vào `main`
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1
