@@ -1,0 +1,408 @@
+# Hợp đồng giao diện hệ thống (Interface Contract — `T02`)
+
+Tài liệu này là chuẩn giao diện duy nhất giữa mã nguồn C++17/OpenMP (`src/common/`, `src/dot/`, `src/kmeans/`), bộ kiểm thử (`tests/`), và các script Python (`scripts/prepare_kaggle.py`, `scripts/gen_large_synthetic.py`, `scripts/run_benchmarks.py`, `scripts/plot_results.py`). Mọi thay đổi ở ranh giới dữ liệu nhị phân, tham số CLI, cấu trúc `Config`/`Result` hoặc lược đồ CSV/JSON phải được cập nhật tại đây trước khi sửa mã.
+
+---
+
+## 1. Kiểu dữ liệu cơ sở & Quy chuẩn biên dịch
+
+- **Kiểu số thực tính toán:** Bắt buộc dùng `double` (`IEEE 754 binary64`, `8` byte, `static_assert(sizeof(double) == 8)`).
+- **Kiểu chỉ số & kích thước mảng:** Bắt buộc dùng `std::uint64_t` hoặc `std::size_t` cho toàn bộ chỉ số phần tử (`N`, `D`, `K`) và phép tính offset byte (`i * D + d`). Cấm dùng `int` 32-bit cho chỉ số tuyến tính để tránh tràn số khi `N = 1e8` hoặc tính kích thước byte > 2 GB.
+- **Thứ tự byte (Endianness):** `little-endian` chuẩn x86_64 (`<` trong Python `struct`, kiểm tra biên dịch `#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__)` báo `#error`).
+- **Quy ước biên dịch:**
+  - Chuẩn ngôn ngữ: `-std=c++17`, bật `-Wall -Wextra -Werror`, **cấm tuyệt đối `-ffast-math`** để giữ nguyên hành vi chuẩn IEEE 754 (`NaN`/`Inf`, thứ tự cộng rõ ràng).
+  - **Năm target build** trong `Makefile` (`mingw32-make` trên Windows MSYS2 UCRT64; `make` trên Linux CI), kèm target `test`:
+    - `seq`: `-std=c++17 -O3 -fno-tree-vectorize -Wall -Wextra -Werror` *(không bật `-fopenmp` và `-fopenmp-simd`)*.
+    - `seq_simd`: `-std=c++17 -O3 -march=native -fopenmp-simd -Wall -Wextra -Werror` *(chỉ SIMD, không liên kết `libgomp`)*.
+    - `omp`: `-std=c++17 -O3 -march=native -fopenmp -Wall -Wextra -Werror`.
+    - `debug`: `-std=c++17 -O0 -g -D_GLIBCXX_DEBUG -fopenmp -Wall -Wextra -Werror` *(kiểm tra biên và gỡ lỗi cục bộ trên Windows)*.
+    - `asan` *(chỉ chạy trên Linux / GitHub Actions CI)*: `-std=c++17 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fopenmp -Wall -Wextra -Werror`.
+    - `test`: biên dịch và chạy `bin/test/test_dot` + `bin/test/test_kmeans`; trong `Makefile`, tệp `*_seq.cpp` luôn biên dịch bằng cờ `seq` (`-fno-tree-vectorize`), `*_seq_simd.cpp` luôn bằng cờ `seq_simd` (`-fopenmp-simd`), và `*_omp.cpp` + file test bằng cờ `omp` (`-fopenmp`) để đối chiếu trực tiếp mọi biến thể trong cùng một lượt chạy test mà không lẫn cờ tối ưu.
+  - Trên Windows (`_WIN32`), mọi lệnh liên kết dùng thêm `-lpsapi` để gọi `GetProcessMemoryInfo`.
+  - Mọi lời gọi hàm OpenMP (`omp_set_num_threads`, `omp_set_schedule`) và chỉ thị `#pragma omp parallel` phải bọc trong `#ifdef _OPENMP`; chỉ thị `#pragma omp simd` bọc trong `#if defined(_OPENMP) || defined(_OPENMP_SIMD)` để target `seq` không dính lỗi `-Wunknown-pragmas`.
+
+### Ma trận tương thích Build Target & CLI
+| Build Target (`bin/<target>/`) | Biến thể `dot_cli` hợp lệ | Biến thể `kmeans_cli` hợp lệ | Cho phép `--init-omp 1` | Ràng buộc `--threads` |
+| :--- | :--- | :--- | :---: | :--- |
+| `seq` | `seq` | `seq` | Không (mã thoát `2`) | Bắt buộc `1` (`!= 1` trả mã `2`) |
+| `seq_simd` | `seq_simd` | `seq_simd` | Không (mã thoát `2`) | Bắt buộc `1` (`!= 1` trả mã `2`) |
+| `omp`, `debug`, `asan` | `omp_false_sharing` (`omp_fs`), `omp_padded`, `omp_reduction` | `omp_critical`, `omp_atomic`, `omp_thread_local`, `omp_fused_padded_simd` | Có (`0` hoặc `1`) | `>= 1` |
+
+---
+
+## 2. Định dạng tệp nhị phân chuẩn (`.bin` — Header 24 byte)
+
+Mọi dữ liệu ma trận đầu vào cho Bài A2 (`prepare_kaggle.py`, `gen_large_synthetic.py`, và `data/sample/*.bin`) dùng chung một định dạng `.bin` mở bằng chế độ nhị phân (`std::ios::binary` trong C++, `"rb"`/`"wb"` trong Python).
+
+### 2.1. Bố cục Header 24 byte
+| Offset (byte) | Kích thước (byte) | Kiểu C++ | Kiểu Python `struct` | Tên trường | Giá trị hợp lệ / Quy ước |
+| :-: | :-: | :--- | :--- | :--- | :--- |
+| `0..3` | `4` | `char[4]` | `4s` | `magic` | Đúng 4 byte ASCII `b"TTSS"` (`0x54, 0x54, 0x53, 0x53`) |
+| `4..7` | `4` | `std::uint32_t` | `I` | `version` | `1` |
+| `8..15` | `8` | `std::uint64_t` | `Q` | `num_points` (`N`) | Số điểm dữ liệu (`N >= 1`) |
+| `16..23` | `8` | `std::uint64_t` | `Q` | `num_dims` (`D`) | Số chiều mỗi điểm (`D >= 1`) |
+
+Format gói đầy đủ trong Python: `struct.Struct("<4sIQQ")` (`24` byte).
+Kiểm tra tĩnh bắt buộc trong `src/common/bin_io.hpp`:
+```cpp
+struct BinHeader {
+    char magic[4];
+    std::uint32_t version;
+    std::uint64_t num_points;
+    std::uint64_t num_dims;
+};
+static_assert(std::is_trivially_copyable_v<BinHeader>, "BinHeader must be trivially copyable");
+static_assert(sizeof(BinHeader) == 24, "BinHeader must be exactly 24 bytes");
+static_assert(offsetof(BinHeader, version) == 4, "version offset must be 4");
+static_assert(offsetof(BinHeader, num_points) == 8, "num_points offset must be 8");
+static_assert(offsetof(BinHeader, num_dims) == 16, "num_dims offset must be 16");
+```
+
+### 2.2. Hàm đọc `bin_io::load_matrix` & Kiểm tra toàn vẹn
+Chữ ký chuẩn:
+```cpp
+struct MatrixData {
+    std::uint64_t n = 0ULL;
+    std::uint64_t d = 0ULL;
+    std::vector<double> data; // kích thước n * d, row-major
+};
+
+MatrixData load_matrix(const std::string& path,
+                       std::uint64_t limit_n = 0ULL,
+                       std::uint64_t limit_d = 0ULL);
+```
+Quy tắc thực thi và kiểm tra theo đúng thứ tự:
+1. Mở tệp ở chế độ `std::ios::binary`; nếu không mở được hoặc lỗi `std::filesystem` -> ném lỗi I/O (CLI trả mã `1`).
+2. Đọc `24` byte header và kiểm tra kích thước tệp vật lý >= `24` byte.
+3. Kiểm tra `std::memcmp(h.magic, "TTSS", 4) == 0`, `h.version == 1`, `h.num_points >= 1`, `h.num_dims >= 1`, chống tràn `h.num_points <= UINT64_MAX / h.num_dims` và `(h.num_points * h.num_dims) <= (UINT64_MAX - 24ULL) / sizeof(double)`, và kiểm tra `file_size == 24ULL + h.num_points * h.num_dims * sizeof(double)`. Nếu sai -> ném `BinFormatError` (CLI trả mã `3`).
+4. Kiểm tra cắt lát: `if (limit_n > h.num_points || limit_d > h.num_dims)` -> ném `std::invalid_argument` (CLI trả mã `2`). Đặt `eff_n = (limit_n == 0ULL) ? h.num_points : limit_n`, `eff_d = (limit_d == 0ULL) ? h.num_dims : limit_d`. Chỉ cấp phát `eff_n * eff_d` phần tử `double`: nếu `eff_d == h.num_dims`, đọc liên tiếp `eff_n * eff_d` phần tử; nếu `eff_d < h.num_dims`, đọc từng hàng `eff_d` phần tử và nhảy qua `(h.num_dims - eff_d) * sizeof(double)` byte còn lại của hàng.
+5. Quét toàn bộ `eff_n * eff_d` phần tử vừa nạp: nếu có bất kỳ phần tử nào `!std::isfinite(val)` (`NaN`/`Inf`) -> ném `BinFormatError` (CLI trả mã `3`).
+
+### 2.3. Quy chuẩn tiền xử lý `prepare_kaggle.py` & `gen_large_synthetic.py`
+1. **`scripts/prepare_kaggle.py` (dữ liệu Kaggle *Electric Motor Temperature*):**
+   - **Cờ CLI:** `--raw-csv` (mặc định `data/raw/measures_v2.csv`), `--out-dir` (mặc định `data/processed`), `--seed` (mặc định `42`), `--sample-out` (tùy chọn xuất mẫu `< 1 MB` vào `data/sample/`).
+   - **Quy trình tất định:** Đọc `measures_v2.csv`, kiểm tra không có `NaN`/`Inf`/ô rỗng (nếu có -> thoát lỗi khác `0`), loại bỏ cột `profile_id` giữ đúng `12` cột thực theo thứ tự gốc (`u_q, coolant, stator_winding, u_d, stator_tooth, motor_speed, i_d, i_q, pm, stator_yoke, ambient, torque`).
+   - **Chuẩn hóa Z-score duy nhất:** Tính `mean` và `std` với `ddof=0` (`numpy.std(arr, axis=0, ddof=0)`) **một lần trên toàn bộ tập 1,330,000 dòng sạch**, lưu `mean`, `std`, `N`, `D`, `seed`, `sha256` vào `data/processed/electric_motor_stats.json`. Nếu cột có `std <= 1e-12`, gán cột chuẩn hóa bằng `0.0`.
+   - **Trộn & cắt lát:** Trộn toàn cục 1 lần bằng `rng = np.random.default_rng(seed); perm = rng.permutation(len(arr))`. Xuất bản đầy đủ (`N=1330000, D=12`) cùng các bản cắt sẵn (nếu tạo trước) từ tiền tố `[:N, :D]` qua `np.ascontiguousarray(sub, dtype="<f8")`, kiểm tra `np.isfinite(sub).all()` trước khi ghi `.bin` 24-byte header (`<4sIQQ`).
+2. **`scripts/gen_large_synthetic.py` (dữ liệu tổng hợp cho test biên, `E08` & dự phòng):**
+   - **Cờ CLI:** `--dist` (`uniform` | `skewed`), `--n` (mặc định `1000000`), `--d` (mặc định `12`), `--k` (mặc định `32`), `--std` (mặc định `0.8`), `--seed` (mặc định `42`), `--out` (bắt buộc).
+   - **Phân phối:**
+     - `uniform`: chia đều $\approx N/K$ điểm mỗi cụm, tâm cụm lấy mẫu đều $\mathcal{U}(-10, 10)^D$, điểm lấy mẫu $\mathcal{N}(c_k, \sigma^2 I_D)$, sau đó trộn toàn cục theo `seed`.
+     - `skewed`: trọng số cụm phân bổ lệch theo luật lũy thừa $w_k \propto 1 / (k + 1)$ chuẩn hóa về tổng `1.0` (cụm `0` rất lớn để tạo tranh chấp lệch cụm trong `E08`), các bước còn lại giống `uniform`.
+   - Kiểm tra `np.isfinite(...).all()` và ghi `.bin` chuẩn 24-byte header bằng `np.ascontiguousarray(..., dtype="<f8")`.
+
+---
+
+## 3. Ranh giới đo thời gian & Bộ nhớ (`src/common/`)
+
+### 3.1. Bộ đếm thời gian (`src/common/timer.hpp`)
+- Dùng duy nhất `std::chrono::steady_clock`, quy đổi sang mili-giây `double` (`std::chrono::duration<double, std::milli>`). Cấm dùng `std::clock()`.
+- **Bài A1 (`dot`):**
+  - `t_io_ms = 0.0`.
+  - `t_init_ms`: Thời gian cấp phát và điền giá trị cho `a`, `b`. Với `seq` và `seq_simd`, khởi tạo tuần tự; với `omp_*`, khởi tạo song song theo đúng `threads` và `schedule` (`first-touch`).
+  - `t_compute_ms`: Trung bình trên 1 lượt thực thi phép tính tích vô hướng (`elapsed_total_compute_ms / reps`).
+  - `t_total_ms = t_init_ms + t_compute_ms`.
+- **Bài A2 (`kmeans`):**
+  - `t_io_ms`: Thời gian gọi `bin_io::load_matrix`.
+  - `t_init_ms`: Thời gian khởi tạo `K` tâm (`init_forgy` hoặc `init_kmeanspp`), bắt đầu sau khi ma trận đã nằm trên RAM và kết thúc ngay trước vòng Lloyd `iter = 1`.
+  - **Phân tách `t_assign_ms` & `t_update_ms` (cấm tuyệt đối gọi `steady_clock::now()` bên trong vòng lặp `i = 0..N-1`):**
+    - `seq`, `seq_simd`, `omp_critical`, `omp_atomic`, `omp_thread_local`: Đều tổ chức thành **2 pha tách biệt mỗi vòng lặp**: Pha 1 (gán cụm ghi `labels[i]`, đếm `changed_points`) đo vào `t_assign_ms`; Pha 2 (cộng dồn/cập nhật tâm mới theo đúng chiến lược từng biến thể + xử lý cụm rỗng + tính SSE) đo vào `t_update_ms`.
+    - `omp_fused_padded_simd`: Pha 1 hợp nhất gán cụm, cập nhật `labels[i]`/`changed_points` và cộng dồn vào bộ đệm riêng theo luồng (`alignas(64)`) đo vào `t_assign_ms`; Pha 2 gộp bộ đệm các luồng thành tâm mới + xử lý cụm rỗng + tính SSE đo vào `t_update_ms`.
+  - `t_compute_ms`: Thời gian bọc ngoài toàn bộ vòng lặp Lloyd (`t_compute_ms >= t_assign_ms + t_update_ms`).
+  - `t_total_ms = t_io_ms + t_init_ms + t_compute_ms`.
+  - **Nguyên tắc chống nhiễu I/O (`T17`):** Lịch sử `SSE` theo từng vòng chỉ lưu vào `std::vector<KMeansIterStat>` trên RAM trong suốt vòng lặp và chỉ ghi ra tệp `--sse-log` **sau khi `t_compute_ms` đã dừng**.
+
+### 3.2. Đo Peak RSS (`src/common/memory.hpp`)
+- Trả về `std::uint64_t peak_rss_bytes`:
+  - Windows (`#ifdef _WIN32`): `GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))` $\rightarrow$ `pmc.PeakWorkingSetSize`.
+  - Linux (`#elif defined(__linux__)`): đọc dòng `VmHWM:` từ `/proc/self/status` (`kB * 1024ULL`), dự phòng `getrusage(RUSAGE_SELF)` (`ru_maxrss * 1024ULL`).
+- Gọi hàm đo `peak_rss_bytes` ngay sau khi kết thúc `t_compute_ms`, trước khi giải phóng bộ đệm dữ liệu lớn.
+
+---
+
+## 4. Hợp đồng cấu trúc dữ liệu & Bất biến thuật toán
+
+### 4.1. Bài A1 — Tích vô hướng (`src/dot/dot_types.hpp`)
+```cpp
+enum class DotVariant {
+    Seq,
+    SeqSimd,
+    OmpFalseSharing,
+    OmpPadded,
+    OmpReduction
+};
+
+enum class OmpScheduleKind {
+    Static,
+    Dynamic,
+    Guided
+};
+
+struct DotConfig {
+    DotVariant variant = DotVariant::Seq;
+    std::uint64_t n = 1000000ULL;
+    int threads = 1;
+    OmpScheduleKind schedule = OmpScheduleKind::Static;
+    int chunk = 0; // >= 0; 0 = mặc định của OpenMP runtime
+    std::uint32_t reps = 1U; // >= 1; dùng > 1 khi N nhỏ nằm trong cache
+    bool verify = true;
+};
+
+struct DotResult {
+    double value = 0.0;
+    double ref_value = 0.0;
+    double rel_error = 0.0;
+    double t_io_ms = 0.0;
+    double t_init_ms = 0.0;
+    double t_compute_ms = 0.0;
+    double t_total_ms = 0.0;
+    double bandwidth_gbps = 0.0;
+    std::uint64_t peak_rss_bytes = 0ULL;
+};
+```
+- **Hàm sinh vector xác định (`0 <= i < N`):**
+  - `a[i] = 1.0 + static_cast<double>(i % 1024ULL) * 1e-3`
+  - `b[i] = 0.5 + static_cast<double>((i * 7ULL + 3ULL) % 512ULL) * 1e-3`
+- **Băng thông hiệu dụng:** `bandwidth_gbps = (t_compute_ms > 0.0) ? (2.0 * static_cast<double>(n) * sizeof(double)) / (t_compute_ms * 1e6) : 0.0;`
+- **Kiểm chứng (`verify == true`):** Tính `ref_ld` bằng `long double` + cộng bù **Kahan**; `rel_error = std::abs(static_cast<long double>(value) - ref_ld) / std::max(1.0L, std::abs(ref_ld))`, ngưỡng đạt chuẩn **`rel_error < 1e-11`**. Khi `verify == false`, đặt `ref_value = 0.0`, `rel_error = 0.0`.
+- **Biên `N = 0`:** Hợp lệ; trả `value = 0.0`, `ref_value = 0.0`, `rel_error = 0.0`, `bandwidth_gbps = 0.0`, mã thoát `0`.
+
+### 4.2. Bài A2 — K-means (`src/kmeans/kmeans_types.hpp`)
+```cpp
+enum class KMeansVariant {
+    Seq,
+    SeqSimd,
+    OmpCritical,
+    OmpAtomic,
+    OmpThreadLocal,
+    OmpFusedPaddedSimd
+};
+
+enum class InitMethod {
+    Forgy,
+    KMeansPP
+};
+
+enum class KMeansRunMode {
+    FixedIter,
+    Tol
+};
+
+struct KMeansIterStat {
+    std::uint32_t iter = 0; // 1-based sau mỗi vòng Lloyd
+    double sse = 0.0;
+    std::uint64_t changed_points = 0ULL;
+    double iter_ms = 0.0;
+};
+
+struct KMeansConfig {
+    KMeansVariant variant = KMeansVariant::Seq;
+    InitMethod init_method = InitMethod::Forgy;
+    bool init_parallel = false;
+    KMeansRunMode mode = KMeansRunMode::FixedIter;
+    std::string input_path;
+    std::uint64_t limit_n = 0ULL; // 0 = cả tệp; >0 và <= N_file
+    std::uint64_t limit_d = 0ULL; // 0 = cả tệp; >0 và <= D_file
+    std::uint64_t k = 32ULL;      // 1 <= k <= N
+    std::uint32_t max_iter = 20U; // >= 1
+    double tol = 1e-6;            // >= 0.0 và isfinite
+    std::uint64_t seed = 42ULL;
+    int threads = 1;              // >= 1
+    OmpScheduleKind schedule = OmpScheduleKind::Static;
+    int chunk = 0;                // >= 0
+    bool record_sse_history = true;
+};
+
+struct KMeansResult {
+    std::uint64_t n = 0ULL;
+    std::uint64_t d = 0ULL;
+    std::uint64_t k = 0ULL;
+    std::uint32_t iters_done = 0U;
+    bool converged = false;
+    double final_sse = 0.0;
+    double t_io_ms = 0.0;
+    double t_init_ms = 0.0;
+    double t_assign_ms = 0.0;
+    double t_update_ms = 0.0;
+    double t_compute_ms = 0.0;
+    double t_total_ms = 0.0;
+    double ms_per_iter = 0.0; // (iters_done > 0) ? t_compute_ms / iters_done : 0.0
+    std::uint64_t peak_rss_bytes = 0ULL;
+    std::vector<std::uint64_t> labels; // luôn có đủ N phần tử cho mọi biến thể
+    std::vector<double> centroids;     // K * D (row-major)
+    std::vector<KMeansIterStat> history;
+};
+```
+
+**Bất biến thuật toán & thứ tự thực thi bắt buộc cho mọi biến thể A2:**
+1. **Khởi tạo trước vòng lặp:** Đặt `labels.assign(N, std::numeric_limits<std::uint64_t>::max())` để vòng `iter = 1` luôn ghi nhận `changed_points == N` (kể cả khi `K == 1`).
+2. **Thứ tự mỗi vòng Lloyd `iter = 1..max_iter`:**
+   - *(a) Gán cụm:* Tính bình phương khoảng cách Euclid $d^2(x_i, c_{\text{old},k}) = \sum_{j=0}^{D-1} (x_{i,j} - c_{\text{old},k,j})^2$ (không lấy `sqrt`), quét `k = 0..K-1` và cập nhật khi `dist < best_dist` (`<` ngặt để hòa luôn chọn **`k` nhỏ nhất**). Mọi biến thể (kể cả `OmpFusedPaddedSimd`) phải cập nhật đầy đủ `labels[i]` và `changed_points`.
+   - *(b) Cập nhật tâm & xử lý cụm rỗng:* Tính tâm mới `c_new[k]`; nếu `count[k] == 0`, giữ nguyên `c_new[k] = c_old[k]` (không chia cho `0`).
+   - *(c) Tính `curr_sse`:* Luôn đánh giá `curr_sse = sum_{i=0}^{N-1} ||x_i - c_new[labels[i]]||^2` theo tâm mới **`c_new`** sau khi hoàn tất cập nhật tâm ở vòng đó, giúp mọi biến thể (`seq` và `omp_*`) so khớp nhất quán.
+   - *(d) Ghi `KMeansIterStat{iter, curr_sse, changed_points, iter_ms}`* vào RAM và kiểm tra điều kiện dừng:
+     - `FixedIter`: không dừng sớm, chạy đủ `max_iter` vòng (`converged = false`).
+     - `Tol`: đặt `converged = true` và dừng nếu `changed_points == 0` **HOẶC** (`iter >= 2` và `std::abs(prev_sse - curr_sse) / std::max(1.0, prev_sse) <= tol`). Nếu tới `max_iter` vẫn chưa thỏa -> dừng với `converged = false`.
+3. **Lập lịch OpenMP động theo CLI:** Gọi `omp_set_schedule(kind, chunk)` và dùng `schedule(runtime)` trên các vòng song song chịu điều khiển schedule.
+4. **Khởi tạo tâm:**
+   - `Forgy`: Dùng `std::mt19937_64(seed)` rút đúng `K` chỉ số điểm không lặp trong `[0, N)` bằng thuật toán chọn mẫu Floyd/Fisher-Yates một phần.
+   - `KMeansPP`: Duy trì `std::vector<uint8_t> chosen(N, 0)`. Chọn điểm đầu tiên đều ngẫu nhiên bằng `rng`, đánh dấu `chosen[idx] = 1`, cập nhật `min_dist_sq[N]`. Nếu `total_dist_sq <= 0.0` (mọi điểm còn lại trùng với tâm đã chọn), chọn đều ngẫu nhiên từ tập các chỉ số chưa được chọn (`chosen[i] == 0`) — không bao giờ chia cho `0` hoặc chọn trùng chỉ số.
+5. **Kiểm chứng đúng đắn & Trường hợp biên:**
+   - Lỗi tham số (`K == 0`, `K > N`, `N == 0`, `D == 0`, `max_iter < 1`, `!std::isfinite(tol) || tol < 0.0`, `threads < 1`, `chunk < 0`) $\rightarrow$ ném `std::invalid_argument` (CLI trả mã `2`).
+   - Trường hợp biên hợp lệ: `K = 1`, `K = N`, `N < threads`, cụm rỗng (`count == 0`), cụm lệch kích thước.
+   - Tiêu chuẩn kiểm tra song song vs tuần tự (`T22`): khi cấp **cùng tâm khởi tạo ban đầu** ở chế độ `FixedIter` (`max_iter = 20`), `|SSE_par - SSE_seq| / std::max(1.0, SSE_seq) < 1e-6`. *(Lưu ý: `init_parallel = true` có thể chọn tâm ban đầu hơi khác `init_parallel = false` tại các điểm xác suất biên do thứ tự cộng dấu phẩy động, nên phần kiểm tra đẳng thức tính toán Lloyd truyền cùng tâm khởi tạo; còn `Tol` cho phép khác số vòng dừng khi điểm biên đổi cụm).*
+
+---
+
+## 5. Hợp đồng dòng lệnh CLI & Mã thoát
+
+Các tệp thực thi biên dịch vào `bin/<target>/`: `dot_cli`, `kmeans_cli` (thêm hậu tố `.exe` trên Windows). Bộ phân tích CLI (`src/common/cli.hpp`) chấp nhận đồng thời cả dạng `--flag value` và `--flag=value` cho mọi cờ có giá trị, cùng cờ boolean đứng riêng `--json`.
+
+### 5.1. Tham số CLI của `dot_cli`
+| Cờ | Kiểu | Bắt buộc / Mặc định | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `--variant` | string | Bắt buộc | `seq` \| `seq_simd` \| `omp_false_sharing` \| `omp_fs` \| `omp_padded` \| `omp_reduction` |
+| `--n` | uint64 | Mặc định `1000000` | Độ dài vector `N` (`N >= 0`) |
+| `--threads` | int | Mặc định `1` | Số luồng OpenMP (`seq`/`seq_simd` bắt buộc `1`, khác `1` trả mã `2`) |
+| `--schedule` | string | Mặc định `static` | `static` \| `dynamic` \| `guided` |
+| `--chunk` | int | Mặc định `0` | Kích thước chunk (`>= 0`) |
+| `--reps` | uint32 | Mặc định `1` | Số lần lặp tính nội tại để lấy trung bình `t_compute_ms` (`>= 1`) |
+| `--verify` | 0\|1 | Mặc định `1` | `1` = kiểm chứng Kahan `long double`; `0` = bỏ qua bước kiểm chứng |
+| `--json` | flag | Mặc định tắt | In 1 đối tượng JSON duy nhất ra `stdout` |
+
+### 5.2. Tham số CLI của `kmeans_cli`
+| Cờ | Kiểu | Bắt buộc / Mặc định | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `--input` | path | Bắt buộc | Đường dẫn tệp `.bin` chuẩn 24-byte header |
+| `--variant` | string | Bắt buộc | `seq` \| `seq_simd` \| `omp_critical` \| `omp_atomic` \| `omp_thread_local` \| `omp_fused_padded_simd` |
+| `--k` | uint64 | Bắt buộc | Số cụm `K` (`1 <= K <= N`) |
+| `--n` | uint64 | Mặc định `0` (cả file) | Số điểm sử dụng (`<= N_file`) |
+| `--d` | uint64 | Mặc định `0` (cả file) | Số chiều sử dụng (`<= D_file`) |
+| `--init` | string | Mặc định `forgy` | `forgy` \| `kmeanspp` |
+| `--init-omp` | 0\|1 | Mặc định `0` | `1` = chạy song song bước cập nhật khoảng cách của `kmeanspp` |
+| `--mode` | string | Mặc định `fixed_iter` | `fixed_iter` \| `tol` |
+| `--max-iter` | uint32 | Mặc định `20` | Số vòng lặp tối đa (`>= 1`) |
+| `--tol` | double | Mặc định `1e-6` | Ngưỡng hội tụ (`>= 0.0`, dùng khi `--mode tol`) |
+| `--seed` | uint64 | Mặc định `42` | Seed cố định cho khởi tạo tâm |
+| `--threads` | int | Mặc định `1` | Số luồng OpenMP (`seq`/`seq_simd` bắt buộc `1`, khác `1` trả mã `2`) |
+| `--schedule` | string | Mặc định `static` | `static` \| `dynamic` \| `guided` |
+| `--chunk` | int | Mặc định `0` | Kích thước chunk (`>= 0`) |
+| `--sse-log` | path | Tùy chọn | Ghi CSV thô lịch sử vòng lặp (`iter,sse,changed_points,iter_ms`) sau khi tính xong |
+| `--json` | flag | Mặc định tắt | In 1 đối tượng JSON duy nhất ra `stdout` |
+
+### 5.3. Quy ước Exit Code
+- `0`: Thành công (`OK`).
+- `1`: Lỗi hệ thống / mở hoặc ghi tệp thất bại (kể cả `--sse-log`) / cấp phát bộ nhớ thất bại.
+- `2`: Sai tham số CLI hoặc vi phạm ma trận build-target / ràng buộc tham số (`K > N`, `K == 0`, `max_iter < 1`, `chunk < 0`, `threads != 1` trên `seq`/`seq_simd`, `limit_n > N_file`, `limit_d > D_file`).
+- `3`: Dữ liệu `.bin` sai magic/version/kích thước hoặc chứa `NaN`/`Inf`.
+
+---
+
+## 6. Lược đồ đầu ra JSON & CSV (`results/`)
+
+Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, `results/figures/`. Mọi giá trị boolean trong CSV ghi dưới dạng `0` hoặc `1`; các biến môi trường `OMP_PROC_BIND` / `OMP_PLACES` nếu không đặt trong shell ghi `"unset"`. Quy ước `run_idx`: `0` cho lượt chạy nháp (`is_warmup = 1`), `1..7` cho các lượt đo chính thức (`is_warmup = 0`).
+
+### 6.1. JSON đơn dòng từ CLI (`--json`)
+`dot_cli --json`:
+```json
+{
+  "problem": "A1-Dot",
+  "variant": "omp_reduction",
+  "n": 10000000,
+  "threads": 8,
+  "schedule": "static",
+  "chunk": 0,
+  "reps": 1,
+  "t_io_ms": 0.0,
+  "t_init_ms": 14.231,
+  "t_compute_ms": 2.415,
+  "t_total_ms": 16.646,
+  "bandwidth_gbps": 66.253,
+  "value": 12345678.901234,
+  "ref_value": 12345678.901234,
+  "rel_error": 1.2e-15,
+  "peak_rss_bytes": 161234944
+}
+```
+`kmeans_cli --json`:
+```json
+{
+  "problem": "A2-KMeans",
+  "variant": "omp_fused_padded_simd",
+  "init_method": "kmeanspp",
+  "init_parallel": true,
+  "mode": "fixed_iter",
+  "max_iter": 20,
+  "tol": 1e-6,
+  "schedule": "static",
+  "chunk": 0,
+  "n": 1000000,
+  "d": 12,
+  "k": 32,
+  "threads": 8,
+  "seed": 42,
+  "iters_done": 20,
+  "converged": false,
+  "t_io_ms": 18.420,
+  "t_init_ms": 95.110,
+  "t_assign_ms": 142.300,
+  "t_update_ms": 3.120,
+  "t_compute_ms": 146.050,
+  "t_total_ms": 259.580,
+  "ms_per_iter": 7.3025,
+  "final_sse": 9876543.210987,
+  "peak_rss_bytes": 214958080
+}
+```
+
+### 6.2. Lược đồ CSV chuẩn (`results/raw/` & `results/summary/`)
+1. **CSV thô Bài A1 (`results/raw/a1_dot_runs.csv`):**
+   `exp_id,machine_id,variant,n,threads,omp_proc_bind,omp_places,schedule,chunk,reps,run_idx,is_warmup,t_io_ms,t_init_ms,t_compute_ms,t_total_ms,bandwidth_gbps,value,ref_value,rel_error,peak_rss_bytes,status,git_commit,compiler,flags,timestamp_utc`
+2. **CSV thô Bài A2 (`results/raw/a2_kmeans_runs.csv`):**
+   `exp_id,machine_id,dataset,bin_sha256,variant,init_method,init_parallel,mode,max_iter,tol,schedule,chunk,n,d,k,threads,omp_proc_bind,omp_places,seed,run_idx,is_warmup,iters_done,converged,t_io_ms,t_init_ms,t_assign_ms,t_update_ms,t_compute_ms,t_total_ms,ms_per_iter,final_sse,rel_sse_diff_seq,peak_rss_bytes,status,git_commit,compiler,flags,timestamp_utc`
+   - **Quy ước `TIMEOUT` (trần `120s` cho `E07`):** Khi `run_benchmarks.py` ngắt tiến trình quá `120s`, ghi `status = TIMEOUT` và **để trống `""`** các cột kết quả không đo xong (`iters_done` tới `peak_rss_bytes`) để không làm sai lệch phép tính median.
+   - **Quy ước `rel_sse_diff_seq`:** Chỉ tính ở `mode == fixed_iter` khi tồn tại bản ghi `seq` cùng `(exp_id, dataset, n, d, k, init_method, init_parallel=0, seed)`; các trường hợp khác (`tol`, `TIMEOUT`, chưa có `seq` tương ứng) để trống `""`.
+3. **CSV lịch sử SSE theo vòng lặp:**
+   - `kmeans_cli --sse-log <tmp>` xuất 4 cột cốt lõi `iter,sse,changed_points,iter_ms`.
+   - `run_benchmarks.py` bổ sung siêu dữ liệu và lưu thành tệp duy nhất `results/raw/sse/<exp_id>_<dataset>_<variant>_<init>_p<threads>_s<seed>_r<run_idx>.csv` (không bao giờ ghi đè nhau) với lược đồ:
+     `exp_id,dataset,variant,init_method,init_parallel,seed,n,d,k,threads,schedule,chunk,run_idx,iter,sse,changed_points,iter_ms`
+4. **CSV tổng hợp thống kê (`results/summary/`):**
+   Loại bỏ dòng `is_warmup == 1`, tính trên các dòng `OK`:
+   - **`results/summary/a1_summary.csv`:** Nhóm theo `(exp_id, machine_id, variant, n, threads, schedule, chunk)`, xuất các cột:
+     `exp_id,machine_id,variant,n,threads,schedule,chunk,num_runs,t_compute_median_ms,t_compute_min_ms,t_compute_max_ms,t_compute_iqr_ms,t_compute_std_ms,bandwidth_median_gbps,speedup_vs_seq_median,speedup_vs_seq_simd_median,efficiency_vs_seq_median,cost_median,peak_rss_max_mib,status`
+   - **`results/summary/a2_summary.csv`:** Nhóm theo `(exp_id, machine_id, dataset, variant, init_method, init_parallel, mode, max_iter, tol, schedule, chunk, n, d, k, threads)`, xuất các cột:
+     `exp_id,machine_id,dataset,variant,init_method,init_parallel,mode,max_iter,tol,schedule,chunk,n,d,k,threads,num_runs,t_io_median_ms,t_init_median_ms,t_assign_median_ms,t_update_median_ms,t_compute_median_ms,t_compute_min_ms,t_compute_max_ms,t_compute_iqr_ms,t_compute_std_ms,ms_per_iter_median,iters_done_median,final_sse_median,speedup_vs_seq_median,speedup_vs_seq_simd_median,efficiency_vs_seq_median,cost_median,peak_rss_max_mib,status`
+   - Trong cả hai bảng summary: `cost_median = t_compute_median_ms * threads`; nếu trong nhóm có bất kỳ lượt đo nào bị `TIMEOUT` (hoặc `num_runs == 0`), đặt `status = TIMEOUT` (hoặc `PARTIAL_TIMEOUT`) và để trống `""` các cột thống kê hiệu năng chưa đủ điều kiện tính.
+5. **Tệp metadata cấu hình máy (`results/raw/machine_<machine_id>.json`):**
+   `run_benchmarks.py` nhận `--machine-id` (ví dụ `a1_i7` trên máy Quỳnh Anh và `a2_i5_13420h` trên máy Dương) và ghi JSON gồm: `machine_id`, `os`, `cpu_model`, `physical_cores`, `logical_threads`, `ram_gb`, `compiler`, `openmp_macro`, `flags_by_target`, `python_version`, `git_commit`, `captured_at_utc`.
+
+---
+
+## 7. Danh sách tệp nguồn & script tuân thủ hợp đồng
+
+- `Makefile`
+- `src/common/bin_io.hpp`, `src/common/timer.hpp`, `src/common/memory.hpp`, `src/common/cli.hpp`
+- `src/dot/dot_types.hpp`, `src/dot/dot_variants.hpp`, `src/dot/dot_seq.cpp`, `src/dot/dot_seq_simd.cpp`, `src/dot/dot_omp.cpp`, `src/dot/main_dot.cpp`
+- `src/kmeans/kmeans_types.hpp`, `src/kmeans/kmeans_variants.hpp`, `src/kmeans/kmeans_init.cpp`, `src/kmeans/kmeans_seq.cpp`, `src/kmeans/kmeans_seq_simd.cpp`, `src/kmeans/kmeans_omp.cpp`, `src/kmeans/main_kmeans.cpp`
+- `scripts/prepare_kaggle.py`, `scripts/gen_large_synthetic.py`, `scripts/run_benchmarks.py`, `scripts/plot_results.py`
+- `tests/test_dot.cpp`, `tests/test_kmeans.cpp`
+
+---
+
+## 8. Bảng ánh xạ thí nghiệm OFAT (`E01–E15`)
+
+- **Bài A1 (`E01–E04`, chạy trên máy chuẩn A1 của Quỳnh Anh, `1 nháp + 7 đo`, `OMP_PROC_BIND=close`, `OMP_PLACES=cores`):**
+  - `E01`: `N = 1e6`, `p = 1..lõi vật lý..SMT`, 5 biến thể (`seq`, `seq_simd`, `omp_false_sharing`, `omp_padded`, `omp_reduction`).
+  - `E02`: `N = 1e7`, `p = 1..lõi vật lý..SMT`, 5 biến thể.
+  - `E03`: `N = 1e8` hoặc `5e7` (theo ngưỡng RAM máy A1 ở `T04`), `p = 1..lõi vật lý..SMT`, 5 biến thể + `Peak RSS`.
+  - `E04`: `N` lớn nhất của `E03`, đối chiếu trực tiếp `omp_false_sharing` với `omp_padded`.
+- **Bài A2 (`E05–E15`, chạy trên máy chuẩn A2 `i5-13420H` của Dương, dữ liệu *Electric Motor Temperature* trừ `E08` có thêm `skewed` từ `gen_large_synthetic.py`):**
+  - `E05`: `N = 1e6`, `D = 12`, `K = 32`, `fixed_iter = 20`, `p = 1..8..12` (`seq`, `seq_simd`, `omp_thread_local`, `omp_fused_padded_simd`).
+  - `E06`: `N = 100k`, `D = 12`, `K = 32`, `fixed_iter = 20`, `p = p_opt` (`omp_critical`, `omp_atomic`, `omp_thread_local`, `omp_fused_padded_simd`).
+  - `E07`: `N = 1e6`, `D = 12`, `K = 32`, `p = p_opt`, trần `120s` (nếu vượt hạ xuống `5` iter với `>= 5` lượt hoặc ghi `TIMEOUT`).
+  - `E08`: `N = 1e6`, `K = 32`, lịch `static`, `dynamic(1024)`, `guided(1024)` trên cả dữ liệu đều và dữ liệu `skewed` (`omp_thread_local`, `omp_fused_padded_simd`).
+  - `E09–E11`: Quét `N = {100k, 500k, 1.33M}`, `D = 12`, `K = 32`, `p = p_opt` (`seq`, `seq_simd`, `omp_thread_local`, `omp_fused_padded_simd`).
+  - `E12`: Quét `D = {4, 8, 12}`, `N = 1e6`, `K = 32`, `p = p_opt`.
+  - `E13`: Quét `K = {8, 32, 128}`, `N = 1e6`, `D = 12`, `p = p_opt` + đối chiếu `Peak RSS`.
+  - `E14`: Tốc độ `init_kmeanspp` tuần tự vs song song ở `N = {100k, 1.33M}`, `K = {32, 128}`, `p = 1` và `p = p_opt`.
+  - `E15`: Chất lượng hội tụ (`mode = tol`, `tol = 1e-6`, `max_iter = 100`), `N = 1e6`, `D = 12`, `K = 32`, `5` seeds, so sánh `forgy` và `kmeanspp` (`seq`, `omp_fused_padded_simd`), xuất `--sse-log`.
