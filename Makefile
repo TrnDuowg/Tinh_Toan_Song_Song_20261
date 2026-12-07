@@ -269,51 +269,51 @@ ifneq ($(TEST_COMMON_SRC),)
 	$(call RUN_BIN,bin/test/test_common_omp$(EXE))
 	$(call RUN_BIN,bin/test/test_common_debug$(EXE))
 else
-	@echo [INFO] tests/test_common.cpp not present yet; skipping common unit tests
+	@echo [INFO] tests/test_common.cpp not present yet - skipping common unit tests
 endif
 ifneq ($(TEST_DOT_READY),)
 	$(call RUN_BIN,bin/test/test_dot$(EXE))
 else
-	@echo [INFO] tests/test_dot.cpp or A1 sources not present yet; skipping test_dot
+	@echo [INFO] tests/test_dot.cpp or A1 sources not present yet - skipping test_dot
 endif
 ifneq ($(TEST_KMEANS_BASE_READY),)
 	$(call RUN_BIN,bin/test/test_kmeans_base$(EXE))
 	$(call RUN_BIN,bin/test/test_kmeans_base_debug$(EXE))
 else
-	@echo [INFO] tests/test_kmeans_base.cpp or T15 sources not present yet; skipping test_kmeans_base
+	@echo [INFO] tests/test_kmeans_base.cpp or T15 sources not present yet - skipping test_kmeans_base
 endif
 ifneq ($(TEST_KMEANS_READY),)
 	$(call RUN_BIN,bin/test/test_kmeans$(EXE))
 	$(call RUN_BIN,bin/test/test_kmeans_debug$(EXE))
 else
-	@echo [INFO] tests/test_kmeans.cpp or A2 sources not present yet; skipping test_kmeans
+	@echo [INFO] tests/test_kmeans.cpp or A2 sources not present yet - skipping test_kmeans
 endif
 
 test_asan: $(TEST_ASAN_PREREQS)
 ifneq ($(TEST_COMMON_SRC),)
 	$(call RUN_BIN,bin/test/test_common_asan$(EXE))
 else
-	@echo [INFO] tests/test_common.cpp not present yet; skipping test_common_asan
+	@echo [INFO] tests/test_common.cpp not present yet - skipping test_common_asan
 endif
 ifneq ($(TEST_DOT_READY),)
 	$(call RUN_BIN,bin/test/test_dot_asan$(EXE))
 else
-	@echo [INFO] tests/test_dot.cpp or A1 sources not present yet; skipping test_dot_asan
+	@echo [INFO] tests/test_dot.cpp or A1 sources not present yet - skipping test_dot_asan
 endif
 ifneq ($(TEST_KMEANS_BASE_READY),)
 	$(call RUN_BIN,bin/test/test_kmeans_base_asan$(EXE))
 else
-	@echo [INFO] tests/test_kmeans_base.cpp or T15 sources not present yet; skipping test_kmeans_base_asan
+	@echo [INFO] tests/test_kmeans_base.cpp or T15 sources not present yet - skipping test_kmeans_base_asan
 endif
 ifneq ($(TEST_KMEANS_READY),)
 	$(call RUN_BIN,bin/test/test_kmeans_asan$(EXE))
 else
-	@echo [INFO] tests/test_kmeans.cpp or A2 sources not present yet; skipping test_kmeans_asan
+	@echo [INFO] tests/test_kmeans.cpp or A2 sources not present yet - skipping test_kmeans_asan
 endif
 
 ifneq ($(IS_CMD),)
 define RUN_MPI_BIN
-	where mpiexec >nul 2>&1 & if not errorlevel 1 ( mpiexec -n 2 $(subst /,\,$(1)) && mpiexec -n 4 $(subst /,\,$(1)) ) else ( if exist "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" ( call "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" -n 2 $(subst /,\,$(1)) && call "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" -n 4 $(subst /,\,$(1)) ) else ( echo [SKIP] mpiexec not found; skipping runtime execution ) )
+	where mpiexec >nul 2>&1 & if not errorlevel 1 ( mpiexec -n 2 $(subst /,\,$(1)) && mpiexec -n 4 $(subst /,\,$(1)) ) else ( if exist "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" ( call "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" -n 2 $(subst /,\,$(1)) && call "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" -n 4 $(subst /,\,$(1)) ) else ( echo [SKIP] mpiexec not found - skipping runtime execution ) )
 endef
 else
 define RUN_MPI_BIN
@@ -333,12 +333,12 @@ test_mpi: $(TEST_MPI_PREREQS)
 ifneq ($(TEST_COMMON_MPI_SRC),)
 	$(call RUN_MPI_BIN,bin/test/test_common_mpi$(EXE))
 else
-	@echo [INFO] tests/test_common_mpi.cpp not present yet; skipping common MPI tests
+	@echo [INFO] tests/test_common_mpi.cpp not present yet - skipping common MPI tests
 endif
 ifneq ($(TEST_MPI_READY),)
 	$(call RUN_MPI_BIN,bin/test/test_mpi$(EXE))
 else
-	@echo [INFO] tests/test_mpi.cpp or MPI A1/A2 sources not present yet; skipping test_mpi
+	@echo [INFO] tests/test_mpi.cpp or MPI A1/A2 sources not present yet - skipping test_mpi
 endif
 
 clean:
