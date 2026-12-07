@@ -100,5 +100,17 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Biên dịch và chạy thử chương trình C++17 + OpenMP với `-std=c++17 -O3 -march=native -Wall -Wextra -Werror -fopenmp` cho kết quả `_OPENMP=202111`, `max_threads=16`, `sum=16`; xác nhận `git status` sạch, không sót dữ liệu lớn.
 - Commit/issue liên quan: `1057940`, `857fc84` (trên nhánh `quynhanh`)
 
+### QA2
+- Thời gian: 2026-12-07
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Lập kế hoạch Bài A2 và viết các script chuẩn bị dữ liệu độc lập với mã C++ (`scripts/binfmt.py`, `scripts/gen_large_synthetic.py`, `scripts/prepare_kaggle.py`) cùng dữ liệu mẫu `data/sample/`.
+- Prompt hoặc tóm tắt prompt: Đọc `docs/interface_contract.md`, `CONTRIBUTIONS.md` và bảng kế hoạch, xác định task A2 của Quỳnh Anh, rồi viết script sinh dữ liệu tổng hợp và tiền xử lý Kaggle đúng mục 2.3 của hợp đồng.
+- Kết quả: Ba script Python và hai tệp mẫu tổng hợp 2000×12 (`uniform`, `skewed`), mỗi tệp 192024 byte.
+- Phần đã sử dụng: Toàn bộ mã script sau khi Quỳnh Anh rà soát; tệp mẫu sinh bằng `gen_large_synthetic.py --seed 42`.
+- Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát và chạy thử `prepare_kaggle.py` trên `measures_v2.csv` thật.)*
+- Kiểm chứng: Đọc lại `.bin` bằng `binfmt.read_bin` (kiểm tra magic, version, kích thước, `isfinite`); xác nhận tính tất định theo seed, tổng kích thước cụm `skewed` bằng `N`; chạy `prepare_kaggle.py` trên CSV giả 3000 dòng. Chưa chạy trên dữ liệu Kaggle thật.
+- Commit/issue liên quan: xem Pull Request của nhánh `quynhanh`.
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
