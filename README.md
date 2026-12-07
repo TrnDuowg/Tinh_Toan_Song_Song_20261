@@ -1,18 +1,21 @@
 # Bài tập lớn Tính toán song song (TTSS 20261)
 
-Dự án thực hiện theo yêu cầu học phần **Tính toán song song (kỳ 2026.1)**, sử dụng **C++17 + OpenMP** trên môi trường **Windows 11 (MSYS2 UCRT64 / MinGW-w64)**.
+Dự án thực hiện theo yêu cầu học phần **Tính toán song song (kỳ 2026.1)**, sử dụng **C++17 + OpenMP** kèm **gói đối chiếu MPI tinh gọn (MS-MPI)** trên môi trường **Windows 11 (MSYS2 UCRT64 / MinGW-w64)**.
 
-- **Bài A1 (chung):** Tính tích vô hướng 2 vector (tuần tự, tuần tự SIMD, và các phương án OpenMP: `false_sharing`, `padded`, `reduction`).
-- **Bài A2 (Chủ đề 6):** K-means song song hóa bước gán cụm và cập nhật tâm; đối chiếu các phương án xử lý tranh chấp (`critical`, `atomic`, `thread_local`, `fused_padded_simd`), phương pháp khởi tạo (`Forgy` vs `K-means++`) và chất lượng hội tụ (`SSE`).
+- **Bài A1 (chung):** Tính tích vô hướng 2 vector (tuần tự, tuần tự SIMD, các phương án OpenMP: `false_sharing`, `padded`, `reduction`, và bản đối chiếu `dot_mpi` dùng `MPI_Reduce`).
+- **Bài A2 (Chủ đề 6):** K-means song song hóa bước gán cụm và cập nhật tâm; đối chiếu các phương án xử lý tranh chấp (`critical`, `atomic`, `thread_local`, `fused_padded_simd`), phương pháp khởi tạo (`Forgy` vs `K-means++`), chất lượng hội tụ (`SSE`), và bản đối chiếu `kmeans_mpi` (`MPI_Bcast` + `MPI_Allreduce`, đo tách `t_comm_ms` ở `K = 32` và `K = 128`).
 
-## Môi trường đo chuẩn (Golden Machine)
-Toàn bộ số liệu thực nghiệm chính thức được đo trên cùng một máy chuẩn để bảo đảm tính so sánh:
-- **CPU:** `13th Gen Intel(R) Core(TM) i5-13420H` (8 lõi vật lý, 12 luồng logic; kiến trúc hybrid 4 P-core + 4 E-core)
-- **RAM:** `15.73 GB`
-- **Hệ điều hành:** `Microsoft Windows 11 Home Single Language` (64-bit, Build `26300`)
-- **Trình biên dịch & OpenMP:** `g++ 16.2.0` (MSYS2 UCRT64, `mingw-w64-ucrt-x86_64-gcc`) + `libgomp 16.2.0-7` (OpenMP 5.1, `_OPENMP=202111`)
-- **Công cụ build & Python:** `GNU Make 4.4.1` (`mingw32-make`), `Python 3.14.3`
-- **Cờ biên dịch chuẩn:** `-std=c++17 -O3 -march=native -Wall -Wextra -Werror -fopenmp` (không bật `-ffast-math`)
+## Môi trường đo chuẩn (Golden Machines)
+Để tối ưu tiến độ, hai bài toán được đo độc lập trên hai máy chuẩn Windows 11 MSYS2 UCRT64 (không gộp/so sánh trực tiếp thời gian thô giữa hai CPU):
+- **Máy A1 — Quỳnh Anh (đo trọn Bài A1 `E01–E04` & `E17` MPI):**
+  - **CPU / RAM:** Intel Core `i7-13620H` (`10` lõi, `16` luồng), `15.64 GiB` (`1x16 GiB DDR5-5200 single-channel`), Windows 11 Build `26100`
+  - **Công cụ:** `g++ 16.2.0` (MSYS2 UCRT64) + `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1`, `Python 3.13.15`
+- **Máy A2 — Dương (đo trọn Bài A2 `E05–E16` & `E18` MPI):**
+  - **CPU / RAM:** `13th Gen Intel(R) Core(TM) i5-13420H` (`8` lõi vật lý, `12` luồng logic: `4 P-core + 4 E-core`), `15.73 GB` RAM, Windows 11 Home Build `26300`
+  - **Công cụ:** `g++ 16.2.0` (MSYS2 UCRT64, `mingw-w64-ucrt-x86_64-gcc`) + `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1`, `Python 3.14.3`
+- **Cờ biên dịch & MPI chung:**
+  - OpenMP: `-std=c++17 -O3 -march=native -Wall -Wextra -Werror -fopenmp` (không bật `-ffast-math`)
+  - MPI đối chiếu: `ucrt64/mingw-w64-ucrt-x86_64-msmpi 10.1.1-27` (`-lmsmpi`, không liên kết `-fopenmp`) + Microsoft MPI Runtime `10.1.12498.52` (`mpiexec`)
 
 
 ## Cấu trúc thư mục
@@ -21,9 +24,9 @@ Toàn bộ số liệu thực nghiệm chính thức được đo trên cùng m�
 ├── docs/          # Đặc tả giao diện (.bin, CLI, CSV), thiết kế PCAM, báo cáo & slide
 ├── src/
 │   ├── common/    # Timer (steady_clock), bin_io (24-byte header), Peak RSS, CLI parser
-│   ├── dot/       # Mã nguồn Bài A1 (tuần tự, SIMD, OpenMP)
-│   └── kmeans/    # Mã nguồn Bài A2 (khởi tạo, tuần tự, SIMD, 2-pass & 1-pass OpenMP)
-├── tests/         # Bộ kiểm thử tính đúng đắn & biên (A1, A2)
+│   ├── dot/       # Mã nguồn Bài A1 (tuần tự, SIMD, OpenMP, MPI đối chiếu)
+│   └── kmeans/    # Mã nguồn Bài A2 (khởi tạo, tuần tự, SIMD, OpenMP, MPI đối chiếu)
+├── tests/         # Bộ kiểm thử tính đúng đắn & biên (A1, A2, MPI)
 ├── data/
 │   ├── sample/    # Dữ liệu mẫu nhỏ (< 1 MB) phục vụ unit test (commit trong Git)
 │   ├── raw/       # Dữ liệu gốc tải từ Kaggle (không commit)
