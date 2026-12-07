@@ -46,5 +46,17 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Biên dịch kiểm tra cú pháp các `struct` và `static_assert` trong hợp đồng (`BinHeader == 24` byte, `DotConfig/Result`, `KMeansConfig/Result`) bằng `g++ -std=c++17 -O3 -Wall -Wextra -Werror -fsyntax-only` đạt `exit code 0`; kiểm tra `git status` xác nhận `tai_lieu_tham_khao/` bị bỏ qua.
 - Commit/issue liên quan: `5b61941`, `b7f0e9c`, `394c383` và PR/commit gộp `docs/interface_contract.md` (`T02`)
 
+### 4
+- Thời gian: 2026-12-07
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Mở rộng hợp đồng giao diện (`docs/interface_contract.md`) và bảng theo dõi/mục lục Google Sheet cho gói đối chiếu MPI tinh gọn (`dot_mpi`, `kmeans_mpi`), đồng thời cài đặt và kiểm chứng biên dịch/chạy thử MS-MPI trên Windows 11 (MSYS2 UCRT64).
+- Prompt hoặc tóm tắt prompt: Bổ sung đặc tả gói MPI tinh gọn đối chiếu OpenMP vs MPI cho Bài A1 (`dot_mpi` dùng `MPI_Reduce`) và Bài A2 (`kmeans_mpi` dùng `MPI_Bcast` + `MPI_Allreduce` đo tách `t_comm_ms`) tại cấu hình neo `N=1e6, D=12, K=32` và mốc `K=128`.
+- Kết quả: Cập nhật `docs/interface_contract.md` (target `mpi`/`test_mpi`, `DotVariant::Mpi`, `KMeansVariant::Mpi`, `t_comm_ms`, tổng Peak RSS của `p` tiến trình, ánh xạ `E17`/`E18`), đồng bộ Google Sheet (`T38–T40`, `E17–E18`, mục `4.6`).
+- Phần đã sử dụng: Đặc tả mở rộng giao diện MPI và lược đồ JSON/CSV cập nhật trong `docs/interface_contract.md`.
+- Chỉnh sửa của nhóm: Giới hạn gói MPI đúng 2 thí nghiệm đối chiếu trọng tâm (`E17`, `E18`), tách target biên dịch `mpi` không liên kết `-fopenmp`, giữ nguyên hạn nộp `21/12/2026` và tỷ lệ phân công.
+- Kiểm chứng: Kiểm tra cú pháp cấu trúc dữ liệu hợp đồng bằng `g++ -std=c++17 -O3 -Wall -Wextra -Werror -fsyntax-only` (`exit code 0`); biên dịch và chạy thử các hàm tập thể MS-MPI (`MPI_Bcast`, `MPI_Scatterv`, `MPI_Allreduce` với `MPI_UINT64_T`, `MPI_Reduce`) bằng `mpiexec.exe -n 4` đạt `exit code 0`.
+- Commit/issue liên quan: Commit và merge `docs/interface_contract.md` mở rộng MPI vào nhánh `main` (`T02`)
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.

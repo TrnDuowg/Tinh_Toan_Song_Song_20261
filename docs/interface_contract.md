@@ -1,6 +1,6 @@
 # Hợp đồng giao diện hệ thống (Interface Contract — `T02`)
 
-Tài liệu này là chuẩn giao diện duy nhất giữa mã nguồn C++17/OpenMP (`src/common/`, `src/dot/`, `src/kmeans/`), bộ kiểm thử (`tests/`), và các script Python (`scripts/prepare_kaggle.py`, `scripts/gen_large_synthetic.py`, `scripts/run_benchmarks.py`, `scripts/plot_results.py`). Mọi thay đổi ở ranh giới dữ liệu nhị phân, tham số CLI, cấu trúc `Config`/`Result` hoặc lược đồ CSV/JSON phải được cập nhật tại đây trước khi sửa mã.
+Tài liệu này là chuẩn giao diện duy nhất giữa mã nguồn C++17/OpenMP/MPI (`src/common/`, `src/dot/`, `src/kmeans/`), bộ kiểm thử (`tests/`), và các script Python (`scripts/prepare_kaggle.py`, `scripts/gen_large_synthetic.py`, `scripts/run_benchmarks.py`, `scripts/plot_results.py`). Mọi thay đổi ở ranh giới dữ liệu nhị phân, tham số CLI, cấu trúc `Config`/`Result` hoặc lược đồ CSV/JSON phải được cập nhật tại đây trước khi sửa mã.
 
 ---
 
@@ -11,22 +11,25 @@ Tài liệu này là chuẩn giao diện duy nhất giữa mã nguồn C++17/Ope
 - **Thứ tự byte (Endianness):** `little-endian` chuẩn x86_64 (`<` trong Python `struct`, kiểm tra biên dịch `#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__)` báo `#error`).
 - **Quy ước biên dịch:**
   - Chuẩn ngôn ngữ: `-std=c++17`, bật `-Wall -Wextra -Werror`, **cấm tuyệt đối `-ffast-math`** để giữ nguyên hành vi chuẩn IEEE 754 (`NaN`/`Inf`, thứ tự cộng rõ ràng).
-  - **Năm target build** trong `Makefile` (`mingw32-make` trên Windows MSYS2 UCRT64; `make` trên Linux CI), kèm target `test`:
+  - **Sáu target build** trong `Makefile` (`mingw32-make` trên Windows MSYS2 UCRT64; `make` trên Linux CI), kèm hai target kiểm thử (`test`, `test_mpi`):
     - `seq`: `-std=c++17 -O3 -fno-tree-vectorize -Wall -Wextra -Werror` *(không bật `-fopenmp` và `-fopenmp-simd`)*.
     - `seq_simd`: `-std=c++17 -O3 -march=native -fopenmp-simd -Wall -Wextra -Werror` *(chỉ SIMD, không liên kết `libgomp`)*.
     - `omp`: `-std=c++17 -O3 -march=native -fopenmp -Wall -Wextra -Werror`.
+    - `mpi`: biên dịch thuần đơn tiến trình mỗi rank (không liên kết `-fopenmp`) bằng `-std=c++17 -O3 -march=native -Wall -Wextra -Werror` liên kết `-lmsmpi` trên Windows MSYS2 UCRT64 (gói `ucrt64/mingw-w64-ucrt-x86_64-msmpi`) hoặc `mpicxx` trên Linux CI, sinh `bin/mpi/dot_mpi_cli` và `bin/mpi/kmeans_mpi_cli`. *(Lưu ý môi trường Windows: thư mục `C:\msys64\ucrt64\bin` phải đứng đầu `PATH` trước các công cụ cài sẵn khác chứa DLL trùng tên; khi chạy `mpiexec -n <p>` cần cài sẵn Microsoft MPI Runtime `Microsoft.msmpi`)*.
     - `debug`: `-std=c++17 -O0 -g -D_GLIBCXX_DEBUG -fopenmp -Wall -Wextra -Werror` *(kiểm tra biên và gỡ lỗi cục bộ trên Windows)*.
     - `asan` *(chỉ chạy trên Linux / GitHub Actions CI)*: `-std=c++17 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fopenmp -Wall -Wextra -Werror`.
     - `test`: biên dịch và chạy `bin/test/test_dot` + `bin/test/test_kmeans`; trong `Makefile`, tệp `*_seq.cpp` luôn biên dịch bằng cờ `seq` (`-fno-tree-vectorize`), `*_seq_simd.cpp` luôn bằng cờ `seq_simd` (`-fopenmp-simd`), và `*_omp.cpp` + file test bằng cờ `omp` (`-fopenmp`) để đối chiếu trực tiếp mọi biến thể trong cùng một lượt chạy test mà không lẫn cờ tối ưu.
-  - Trên Windows (`_WIN32`), mọi lệnh liên kết dùng thêm `-lpsapi` để gọi `GetProcessMemoryInfo`.
-  - Mọi lời gọi hàm OpenMP (`omp_set_num_threads`, `omp_set_schedule`) và chỉ thị `#pragma omp parallel` phải bọc trong `#ifdef _OPENMP`; chỉ thị `#pragma omp simd` bọc trong `#if defined(_OPENMP) || defined(_OPENMP_SIMD)` để target `seq` không dính lỗi `-Wunknown-pragmas`.
+    - `test_mpi`: biên dịch `bin/test/test_mpi` bằng cờ `mpi` và chạy qua `mpiexec -n 2` và `mpiexec -n 4` khi môi trường đã có `mpiexec`.
+  - Trên Windows (`_WIN32`), mọi lệnh liên kết dùng thêm `-lpsapi` để gọi `GetProcessMemoryInfo` (target `mpi` dùng `-lpsapi -lmsmpi`).
+  - Mọi lời gọi hàm OpenMP (`omp_set_num_threads`, `omp_set_schedule`) và chỉ thị `#pragma omp parallel` phải bọc trong `#ifdef _OPENMP`; chỉ thị `#pragma omp simd` bọc trong `#if defined(_OPENMP) || defined(_OPENMP_SIMD)` để target `seq` và `mpi` không dính lỗi `-Wunknown-pragmas`.
 
 ### Ma trận tương thích Build Target & CLI
-| Build Target (`bin/<target>/`) | Biến thể `dot_cli` hợp lệ | Biến thể `kmeans_cli` hợp lệ | Cho phép `--init-omp 1` | Ràng buộc `--threads` |
+| Build Target (`bin/<target>/`) | Biến thể `dot_cli` / `dot_mpi_cli` hợp lệ | Biến thể `kmeans_cli` / `kmeans_mpi_cli` hợp lệ | Cho phép `--init-omp 1` | Ràng buộc `--threads` |
 | :--- | :--- | :--- | :---: | :--- |
 | `seq` | `seq` | `seq` | Không (mã thoát `2`) | Bắt buộc `1` (`!= 1` trả mã `2`) |
 | `seq_simd` | `seq_simd` | `seq_simd` | Không (mã thoát `2`) | Bắt buộc `1` (`!= 1` trả mã `2`) |
 | `omp`, `debug`, `asan` | `omp_false_sharing` (`omp_fs`), `omp_padded`, `omp_reduction` | `omp_critical`, `omp_atomic`, `omp_thread_local`, `omp_fused_padded_simd` | Có (`0` hoặc `1`) | `>= 1` |
+| `mpi` | `mpi` | `mpi` | Không (mã thoát `2`) | Số tiến trình lấy từ `mpiexec -n <p>` (`MPI_Comm_size`); nếu truyền `--threads` khác `1` và khác `comm_size` trả mã `2` |
 
 ---
 
@@ -99,24 +102,25 @@ Quy tắc thực thi và kiểm tra theo đúng thứ tự:
 - Dùng duy nhất `std::chrono::steady_clock`, quy đổi sang mili-giây `double` (`std::chrono::duration<double, std::milli>`). Cấm dùng `std::clock()`.
 - **Bài A1 (`dot`):**
   - `t_io_ms = 0.0`.
-  - `t_init_ms`: Thời gian cấp phát và điền giá trị cho `a`, `b`. Với `seq` và `seq_simd`, khởi tạo tuần tự; với `omp_*`, khởi tạo song song theo đúng `threads` và `schedule` (`first-touch`).
-  - `t_compute_ms`: Trung bình trên 1 lượt thực thi phép tính tích vô hướng (`elapsed_total_compute_ms / reps`).
+  - `t_init_ms`: Thời gian cấp phát và điền giá trị cho `a`, `b`. Với `seq` và `seq_simd`, khởi tạo tuần tự; với `omp_*`, khởi tạo song song theo đúng `threads` và `schedule` (`first-touch`); với `mpi`, mỗi rank `r` chỉ cấp phát và điền dải cục bộ `[start_r, end_r)` cân bằng (`N/p` phần tử, dư chia cho `N % p` rank đầu) nằm giữa hai mốc `MPI_Barrier` (rank `0` đo tổng thời gian pha khởi tạo).
+  - `t_compute_ms`: Trung bình trên 1 lượt thực thi phép tính tích vô hướng (`elapsed_total_compute_ms / reps`). Riêng `mpi`: sau `MPI_Barrier`, mỗi lượt gồm tính tổng cục bộ trên từng rank và gọi `MPI_Reduce(..., MPI_SUM, 0, MPI_COMM_WORLD)`.
   - `t_total_ms = t_init_ms + t_compute_ms`.
 - **Bài A2 (`kmeans`):**
-  - `t_io_ms`: Thời gian gọi `bin_io::load_matrix`.
-  - `t_init_ms`: Thời gian khởi tạo `K` tâm (`init_forgy` hoặc `init_kmeanspp`), bắt đầu sau khi ma trận đã nằm trên RAM và kết thúc ngay trước vòng Lloyd `iter = 1`.
-  - **Phân tách `t_assign_ms` & `t_update_ms` (cấm tuyệt đối gọi `steady_clock::now()` bên trong vòng lặp `i = 0..N-1`):**
-    - `seq`, `seq_simd`, `omp_critical`, `omp_atomic`, `omp_thread_local`: Đều tổ chức thành **2 pha tách biệt mỗi vòng lặp**: Pha 1 (gán cụm ghi `labels[i]`, đếm `changed_points`) đo vào `t_assign_ms`; Pha 2 (cộng dồn/cập nhật tâm mới theo đúng chiến lược từng biến thể + xử lý cụm rỗng + tính SSE) đo vào `t_update_ms`.
-    - `omp_fused_padded_simd`: Pha 1 hợp nhất gán cụm, cập nhật `labels[i]`/`changed_points` và cộng dồn vào bộ đệm riêng theo luồng (`alignas(64)`) đo vào `t_assign_ms`; Pha 2 gộp bộ đệm các luồng thành tâm mới + xử lý cụm rỗng + tính SSE đo vào `t_update_ms`.
-  - `t_compute_ms`: Thời gian bọc ngoài toàn bộ vòng lặp Lloyd (`t_compute_ms >= t_assign_ms + t_update_ms`).
+  - `t_io_ms`: Thời gian gọi `bin_io::load_matrix` (với `mpi`, chỉ rank `0` đọc tệp `.bin`).
+  - `t_init_ms`: Thời gian khởi tạo `K` tâm (`init_forgy` hoặc `init_kmeanspp`) bắt đầu sau khi ma trận đã nằm trên RAM và kết thúc ngay trước vòng Lloyd `iter = 1`. Riêng `mpi`: bao gồm chọn `K` tâm ban đầu trên rank `0`, phân chia đều `N/p` điểm qua `MPI_Scatterv` (dùng cùng công thức phân đoạn `N/p` cân bằng) và phát `K * D` tâm ban đầu tới mọi rank bằng `MPI_Bcast`, kết thúc tại `MPI_Barrier`.
+  - **Phân tách `t_assign_ms`, `t_update_ms` & `t_comm_ms` (cấm tuyệt đối gọi `steady_clock::now()` bên trong vòng lặp `i = 0..N-1`):**
+    - `seq`, `seq_simd`, `omp_critical`, `omp_atomic`, `omp_thread_local`: Đều tổ chức thành **2 pha tách biệt mỗi vòng lặp**: Pha 1 (gán cụm ghi `labels[i]`, đếm `changed_points`) đo vào `t_assign_ms`; Pha 2 (cộng dồn/cập nhật tâm mới theo đúng chiến lược từng biến thể + xử lý cụm rỗng + tính SSE) đo vào `t_update_ms`; `t_comm_ms = 0.0`.
+    - `omp_fused_padded_simd`: Pha 1 hợp nhất gán cụm, cập nhật `labels[i]`/`changed_points` và cộng dồn vào bộ đệm riêng theo luồng (`alignas(64)`) đo vào `t_assign_ms`; Pha 2 gộp bộ đệm các luồng thành tâm mới + xử lý cụm rỗng + tính SSE đo vào `t_update_ms`; `t_comm_ms = 0.0`.
+    - `mpi`: Mỗi vòng lặp thực thi 3 phần đo cộng dồn theo rank `0`: (1) gán cụm cục bộ trên `[start_r, end_r)` đo vào `t_assign_ms`; (2) giao tiếp tập thể `MPI_Allreduce` gộp `local_sums` (`K * D`), `local_counts` (`K`), `local_changed` (`1`), và `local_sse` (`1`, sau khi cập nhật `c_new`) đo vào `t_comm_ms` (biểu diễn thời gian truyền thông `t_comm_allreduce`); (3) cộng dồn cục bộ + cập nhật `c_new` + tính `local_sse` theo `c_new` đo vào `t_update_ms`.
+  - `t_compute_ms`: Thời gian bọc ngoài toàn bộ vòng lặp Lloyd (`t_compute_ms >= t_assign_ms + t_update_ms + t_comm_ms`).
   - `t_total_ms = t_io_ms + t_init_ms + t_compute_ms`.
-  - **Nguyên tắc chống nhiễu I/O (`T17`):** Lịch sử `SSE` theo từng vòng chỉ lưu vào `std::vector<KMeansIterStat>` trên RAM trong suốt vòng lặp và chỉ ghi ra tệp `--sse-log` **sau khi `t_compute_ms` đã dừng**.
+  - **Nguyên tắc chống nhiễu I/O (`T17`):** Lịch sử `SSE` theo từng vòng chỉ lưu vào `std::vector<KMeansIterStat>` trên RAM (rank `0` đối với `mpi`) trong suốt vòng lặp và chỉ ghi ra tệp `--sse-log` **sau khi `t_compute_ms` đã dừng**.
 
 ### 3.2. Đo Peak RSS (`src/common/memory.hpp`)
 - Trả về `std::uint64_t peak_rss_bytes`:
   - Windows (`#ifdef _WIN32`): `GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))` $\rightarrow$ `pmc.PeakWorkingSetSize`.
   - Linux (`#elif defined(__linux__)`): đọc dòng `VmHWM:` từ `/proc/self/status` (`kB * 1024ULL`), dự phòng `getrusage(RUSAGE_SELF)` (`ru_maxrss * 1024ULL`).
-- Gọi hàm đo `peak_rss_bytes` ngay sau khi kết thúc `t_compute_ms`, trước khi giải phóng bộ đệm dữ liệu lớn.
+- Gọi hàm đo `peak_rss_bytes` ngay sau khi kết thúc `t_compute_ms`, trước khi giải phóng bộ đệm dữ liệu lớn. Với biến thể `mpi`, mỗi tiến trình đo `local_peak_rss` rồi dùng `MPI_Reduce(..., MPI_SUM, 0, MPI_COMM_WORLD)` để rank `0` ghi nhận **tổng Peak RSS của toàn bộ `p` tiến trình**.
 
 ---
 
@@ -129,7 +133,8 @@ enum class DotVariant {
     SeqSimd,
     OmpFalseSharing,
     OmpPadded,
-    OmpReduction
+    OmpReduction,
+    Mpi
 };
 
 enum class OmpScheduleKind {
@@ -175,7 +180,8 @@ enum class KMeansVariant {
     OmpCritical,
     OmpAtomic,
     OmpThreadLocal,
-    OmpFusedPaddedSimd
+    OmpFusedPaddedSimd,
+    Mpi
 };
 
 enum class InitMethod {
@@ -224,6 +230,7 @@ struct KMeansResult {
     double t_init_ms = 0.0;
     double t_assign_ms = 0.0;
     double t_update_ms = 0.0;
+    double t_comm_ms = 0.0; // > 0 cho kmeans_mpi (t_comm_allreduce); 0.0 cho seq/omp_*
     double t_compute_ms = 0.0;
     double t_total_ms = 0.0;
     double ms_per_iter = 0.0; // (iters_done > 0) ? t_compute_ms / iters_done : 0.0
@@ -256,39 +263,39 @@ struct KMeansResult {
 
 ## 5. Hợp đồng dòng lệnh CLI & Mã thoát
 
-Các tệp thực thi biên dịch vào `bin/<target>/`: `dot_cli`, `kmeans_cli` (thêm hậu tố `.exe` trên Windows). Bộ phân tích CLI (`src/common/cli.hpp`) chấp nhận đồng thời cả dạng `--flag value` và `--flag=value` cho mọi cờ có giá trị, cùng cờ boolean đứng riêng `--json`.
+Các tệp thực thi biên dịch vào `bin/<target>/`: `dot_cli`, `kmeans_cli` (và `bin/mpi/dot_mpi_cli`, `bin/mpi/kmeans_mpi_cli`, thêm hậu tố `.exe` trên Windows). Bộ phân tích CLI (`src/common/cli.hpp`) chấp nhận đồng thời cả dạng `--flag value` và `--flag=value` cho mọi cờ có giá trị, cùng cờ boolean đứng riêng `--json`. Với biến thể `mpi`, **chỉ rank `0`** xuất `--json` ra `stdout` hoặc ghi `--sse-log` để không làm nhiễu đầu ra JSON.
 
-### 5.1. Tham số CLI của `dot_cli`
+### 5.1. Tham số CLI của `dot_cli` & `dot_mpi_cli`
 | Cờ | Kiểu | Bắt buộc / Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `--variant` | string | Bắt buộc | `seq` \| `seq_simd` \| `omp_false_sharing` \| `omp_fs` \| `omp_padded` \| `omp_reduction` |
+| `--variant` | string | Bắt buộc | `seq` \| `seq_simd` \| `omp_false_sharing` \| `omp_fs` \| `omp_padded` \| `omp_reduction` \| `mpi` |
 | `--n` | uint64 | Mặc định `1000000` | Độ dài vector `N` (`N >= 0`) |
-| `--threads` | int | Mặc định `1` | Số luồng OpenMP (`seq`/`seq_simd` bắt buộc `1`, khác `1` trả mã `2`) |
-| `--schedule` | string | Mặc định `static` | `static` \| `dynamic` \| `guided` |
+| `--threads` | int | Mặc định `1` | Số luồng OpenMP (`seq`/`seq_simd` bắt buộc `1`; `mpi` lấy từ `MPI_Comm_size`, nếu truyền khác `1` và khác `comm_size` trả mã `2`) |
+| `--schedule` | string | Mặc định `static` | `static` \| `dynamic` \| `guided` (bỏ qua trên `mpi`, xuất `"mpi"` ở JSON/CSV) |
 | `--chunk` | int | Mặc định `0` | Kích thước chunk (`>= 0`) |
 | `--reps` | uint32 | Mặc định `1` | Số lần lặp tính nội tại để lấy trung bình `t_compute_ms` (`>= 1`) |
 | `--verify` | 0\|1 | Mặc định `1` | `1` = kiểm chứng Kahan `long double`; `0` = bỏ qua bước kiểm chứng |
-| `--json` | flag | Mặc định tắt | In 1 đối tượng JSON duy nhất ra `stdout` |
+| `--json` | flag | Mặc định tắt | In 1 đối tượng JSON duy nhất ra `stdout` (rank `0` với MPI) |
 
-### 5.2. Tham số CLI của `kmeans_cli`
+### 5.2. Tham số CLI của `kmeans_cli` & `kmeans_mpi_cli`
 | Cờ | Kiểu | Bắt buộc / Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `--input` | path | Bắt buộc | Đường dẫn tệp `.bin` chuẩn 24-byte header |
-| `--variant` | string | Bắt buộc | `seq` \| `seq_simd` \| `omp_critical` \| `omp_atomic` \| `omp_thread_local` \| `omp_fused_padded_simd` |
+| `--variant` | string | Bắt buộc | `seq` \| `seq_simd` \| `omp_critical` \| `omp_atomic` \| `omp_thread_local` \| `omp_fused_padded_simd` \| `mpi` |
 | `--k` | uint64 | Bắt buộc | Số cụm `K` (`1 <= K <= N`) |
 | `--n` | uint64 | Mặc định `0` (cả file) | Số điểm sử dụng (`<= N_file`) |
 | `--d` | uint64 | Mặc định `0` (cả file) | Số chiều sử dụng (`<= D_file`) |
 | `--init` | string | Mặc định `forgy` | `forgy` \| `kmeanspp` |
-| `--init-omp` | 0\|1 | Mặc định `0` | `1` = chạy song song bước cập nhật khoảng cách của `kmeanspp` |
+| `--init-omp` | 0\|1 | Mặc định `0` | `1` = chạy song song bước cập nhật khoảng cách của `kmeanspp` (`mpi` cấm `1`) |
 | `--mode` | string | Mặc định `fixed_iter` | `fixed_iter` \| `tol` |
 | `--max-iter` | uint32 | Mặc định `20` | Số vòng lặp tối đa (`>= 1`) |
 | `--tol` | double | Mặc định `1e-6` | Ngưỡng hội tụ (`>= 0.0`, dùng khi `--mode tol`) |
 | `--seed` | uint64 | Mặc định `42` | Seed cố định cho khởi tạo tâm |
-| `--threads` | int | Mặc định `1` | Số luồng OpenMP (`seq`/`seq_simd` bắt buộc `1`, khác `1` trả mã `2`) |
-| `--schedule` | string | Mặc định `static` | `static` \| `dynamic` \| `guided` |
+| `--threads` | int | Mặc định `1` | Số luồng OpenMP (`seq`/`seq_simd` bắt buộc `1`; `mpi` xuất `MPI_Comm_size`, nếu truyền khác `1` và khác `comm_size` trả mã `2`) |
+| `--schedule` | string | Mặc định `static` | `static` \| `dynamic` \| `guided` (bỏ qua trên `mpi`, xuất `"mpi"` ở JSON/CSV) |
 | `--chunk` | int | Mặc định `0` | Kích thước chunk (`>= 0`) |
-| `--sse-log` | path | Tùy chọn | Ghi CSV thô lịch sử vòng lặp (`iter,sse,changed_points,iter_ms`) sau khi tính xong |
-| `--json` | flag | Mặc định tắt | In 1 đối tượng JSON duy nhất ra `stdout` |
+| `--sse-log` | path | Tùy chọn | Ghi CSV thô lịch sử vòng lặp (`iter,sse,changed_points,iter_ms`) sau khi tính xong (rank `0` với MPI) |
+| `--json` | flag | Mặc định tắt | In 1 đối tượng JSON duy nhất ra `stdout` (rank `0` với MPI) |
 
 ### 5.3. Quy ước Exit Code
 - `0`: Thành công (`OK`).
@@ -300,7 +307,7 @@ Các tệp thực thi biên dịch vào `bin/<target>/`: `dot_cli`, `kmeans_cli`
 
 ## 6. Lược đồ đầu ra JSON & CSV (`results/`)
 
-Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, `results/figures/`. Mọi giá trị boolean trong CSV ghi dưới dạng `0` hoặc `1`; các biến môi trường `OMP_PROC_BIND` / `OMP_PLACES` nếu không đặt trong shell ghi `"unset"`. Quy ước `run_idx`: `0` cho lượt chạy nháp (`is_warmup = 1`), `1..7` cho các lượt đo chính thức (`is_warmup = 0`).
+Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, `results/figures/`. Mọi giá trị boolean trong CSV ghi dưới dạng `0` hoặc `1`; các biến môi trường `OMP_PROC_BIND` / `OMP_PLACES` nếu không đặt trong shell ghi `"unset"`. Đối với lượt chạy `mpi`: cột `threads` lưu số tiến trình `p` (`MPI_Comm_size`), còn `omp_proc_bind`, `omp_places` và `schedule` ghi `"mpi"`, `chunk` ghi `0`. Quy ước `run_idx`: `0` cho lượt chạy nháp (`is_warmup = 1`), `1..7` cho các lượt đo chính thức (`is_warmup = 0`).
 
 ### 6.1. JSON đơn dòng từ CLI (`--json`)
 `dot_cli --json`:
@@ -347,6 +354,7 @@ Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, 
   "t_init_ms": 95.110,
   "t_assign_ms": 142.300,
   "t_update_ms": 3.120,
+  "t_comm_ms": 0.0,
   "t_compute_ms": 146.050,
   "t_total_ms": 259.580,
   "ms_per_iter": 7.3025,
@@ -359,7 +367,7 @@ Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, 
 1. **CSV thô Bài A1 (`results/raw/a1_dot_runs.csv`):**
    `exp_id,machine_id,variant,n,threads,omp_proc_bind,omp_places,schedule,chunk,reps,run_idx,is_warmup,t_io_ms,t_init_ms,t_compute_ms,t_total_ms,bandwidth_gbps,value,ref_value,rel_error,peak_rss_bytes,status,git_commit,compiler,flags,timestamp_utc`
 2. **CSV thô Bài A2 (`results/raw/a2_kmeans_runs.csv`):**
-   `exp_id,machine_id,dataset,bin_sha256,variant,init_method,init_parallel,mode,max_iter,tol,schedule,chunk,n,d,k,threads,omp_proc_bind,omp_places,seed,run_idx,is_warmup,iters_done,converged,t_io_ms,t_init_ms,t_assign_ms,t_update_ms,t_compute_ms,t_total_ms,ms_per_iter,final_sse,rel_sse_diff_seq,peak_rss_bytes,status,git_commit,compiler,flags,timestamp_utc`
+   `exp_id,machine_id,dataset,bin_sha256,variant,init_method,init_parallel,mode,max_iter,tol,schedule,chunk,n,d,k,threads,omp_proc_bind,omp_places,seed,run_idx,is_warmup,iters_done,converged,t_io_ms,t_init_ms,t_assign_ms,t_update_ms,t_comm_ms,t_compute_ms,t_total_ms,ms_per_iter,final_sse,rel_sse_diff_seq,peak_rss_bytes,status,git_commit,compiler,flags,timestamp_utc`
    - **Quy ước `TIMEOUT` (trần `120s` cho `E07`):** Khi `run_benchmarks.py` ngắt tiến trình quá `120s`, ghi `status = TIMEOUT` và **để trống `""`** các cột kết quả không đo xong (`iters_done` tới `peak_rss_bytes`) để không làm sai lệch phép tính median.
    - **Quy ước `rel_sse_diff_seq`:** Chỉ tính ở `mode == fixed_iter` khi tồn tại bản ghi `seq` cùng `(exp_id, dataset, n, d, k, init_method, init_parallel=0, seed)`; các trường hợp khác (`tol`, `TIMEOUT`, chưa có `seq` tương ứng) để trống `""`.
 3. **CSV lịch sử SSE theo vòng lặp:**
@@ -371,7 +379,7 @@ Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, 
    - **`results/summary/a1_summary.csv`:** Nhóm theo `(exp_id, machine_id, variant, n, threads, schedule, chunk)`, xuất các cột:
      `exp_id,machine_id,variant,n,threads,schedule,chunk,num_runs,t_compute_median_ms,t_compute_min_ms,t_compute_max_ms,t_compute_iqr_ms,t_compute_std_ms,bandwidth_median_gbps,speedup_vs_seq_median,speedup_vs_seq_simd_median,efficiency_vs_seq_median,cost_median,peak_rss_max_mib,status`
    - **`results/summary/a2_summary.csv`:** Nhóm theo `(exp_id, machine_id, dataset, variant, init_method, init_parallel, mode, max_iter, tol, schedule, chunk, n, d, k, threads)`, xuất các cột:
-     `exp_id,machine_id,dataset,variant,init_method,init_parallel,mode,max_iter,tol,schedule,chunk,n,d,k,threads,num_runs,t_io_median_ms,t_init_median_ms,t_assign_median_ms,t_update_median_ms,t_compute_median_ms,t_compute_min_ms,t_compute_max_ms,t_compute_iqr_ms,t_compute_std_ms,ms_per_iter_median,iters_done_median,final_sse_median,speedup_vs_seq_median,speedup_vs_seq_simd_median,efficiency_vs_seq_median,cost_median,peak_rss_max_mib,status`
+     `exp_id,machine_id,dataset,variant,init_method,init_parallel,mode,max_iter,tol,schedule,chunk,n,d,k,threads,num_runs,t_io_median_ms,t_init_median_ms,t_assign_median_ms,t_update_median_ms,t_comm_median_ms,t_compute_median_ms,t_compute_min_ms,t_compute_max_ms,t_compute_iqr_ms,t_compute_std_ms,ms_per_iter_median,iters_done_median,final_sse_median,speedup_vs_seq_median,speedup_vs_seq_simd_median,efficiency_vs_seq_median,cost_median,peak_rss_max_mib,status`
    - Trong cả hai bảng summary: `cost_median = t_compute_median_ms * threads`; nếu trong nhóm có bất kỳ lượt đo nào bị `TIMEOUT` (hoặc `num_runs == 0`), đặt `status = TIMEOUT` (hoặc `PARTIAL_TIMEOUT`) và để trống `""` các cột thống kê hiệu năng chưa đủ điều kiện tính.
 5. **Tệp metadata cấu hình máy (`results/raw/machine_<machine_id>.json`):**
    `run_benchmarks.py` nhận `--machine-id` (ví dụ `a1_i7` trên máy Quỳnh Anh và `a2_i5_13420h` trên máy Dương) và ghi JSON gồm: `machine_id`, `os`, `cpu_model`, `physical_cores`, `logical_threads`, `ram_gb`, `compiler`, `openmp_macro`, `flags_by_target`, `python_version`, `git_commit`, `captured_at_utc`.
@@ -382,21 +390,22 @@ Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, 
 
 - `Makefile`
 - `src/common/bin_io.hpp`, `src/common/timer.hpp`, `src/common/memory.hpp`, `src/common/cli.hpp`
-- `src/dot/dot_types.hpp`, `src/dot/dot_variants.hpp`, `src/dot/dot_seq.cpp`, `src/dot/dot_seq_simd.cpp`, `src/dot/dot_omp.cpp`, `src/dot/main_dot.cpp`
-- `src/kmeans/kmeans_types.hpp`, `src/kmeans/kmeans_variants.hpp`, `src/kmeans/kmeans_init.cpp`, `src/kmeans/kmeans_seq.cpp`, `src/kmeans/kmeans_seq_simd.cpp`, `src/kmeans/kmeans_omp.cpp`, `src/kmeans/main_kmeans.cpp`
+- `src/dot/dot_types.hpp`, `src/dot/dot_variants.hpp`, `src/dot/dot_seq.cpp`, `src/dot/dot_seq_simd.cpp`, `src/dot/dot_omp.cpp`, `src/dot/dot_mpi.cpp`, `src/dot/main_dot.cpp`, `src/dot/main_dot_mpi.cpp`
+- `src/kmeans/kmeans_types.hpp`, `src/kmeans/kmeans_variants.hpp`, `src/kmeans/kmeans_init.cpp`, `src/kmeans/kmeans_seq.cpp`, `src/kmeans/kmeans_seq_simd.cpp`, `src/kmeans/kmeans_omp.cpp`, `src/kmeans/kmeans_mpi.cpp`, `src/kmeans/main_kmeans.cpp`, `src/kmeans/main_kmeans_mpi.cpp`
 - `scripts/prepare_kaggle.py`, `scripts/gen_large_synthetic.py`, `scripts/run_benchmarks.py`, `scripts/plot_results.py`
-- `tests/test_dot.cpp`, `tests/test_kmeans.cpp`
+- `tests/test_dot.cpp`, `tests/test_kmeans.cpp`, `tests/test_mpi.cpp`
 
 ---
 
-## 8. Bảng ánh xạ thí nghiệm OFAT (`E01–E15`)
+## 8. Bảng ánh xạ thí nghiệm OFAT (`E01–E18`)
 
-- **Bài A1 (`E01–E04`, chạy trên máy chuẩn A1 của Quỳnh Anh, `1 nháp + 7 đo`, `OMP_PROC_BIND=close`, `OMP_PLACES=cores`):**
+- **Bài A1 (`E01–E04`, `E17`, chạy trên máy chuẩn A1 của Quỳnh Anh, `1 nháp + 7 đo`, riêng OpenMP đặt `OMP_PROC_BIND=close`, `OMP_PLACES=cores`):**
   - `E01`: `N = 1e6`, `p = 1..lõi vật lý..SMT`, 5 biến thể (`seq`, `seq_simd`, `omp_false_sharing`, `omp_padded`, `omp_reduction`).
   - `E02`: `N = 1e7`, `p = 1..lõi vật lý..SMT`, 5 biến thể.
   - `E03`: `N = 1e8` hoặc `5e7` (theo ngưỡng RAM máy A1 ở `T04`), `p = 1..lõi vật lý..SMT`, 5 biến thể + `Peak RSS`.
   - `E04`: `N` lớn nhất của `E03`, đối chiếu trực tiếp `omp_false_sharing` với `omp_padded`.
-- **Bài A2 (`E05–E15`, chạy trên máy chuẩn A2 `i5-13420H` của Dương, dữ liệu *Electric Motor Temperature* trừ `E08` có thêm `skewed` từ `gen_large_synthetic.py`):**
+  - `E17` *(mở rộng MPI tinh gọn)*: `N = 1e7`, `p = 1..lõi vật lý..SMT` tiến trình (`mpiexec -n p`), đối chiếu trực tiếp `dot_mpi` (`MPI_Reduce(..., MPI_SUM, 0)`) với `dot_seq` và `dot_omp_reduction`, kèm tổng `Peak RSS` của `p` tiến trình.
+- **Bài A2 (`E05–E15`, `E18`, chạy trên máy chuẩn A2 `i5-13420H` của Dương, dữ liệu *Electric Motor Temperature* trừ `E08` có thêm `skewed` từ `gen_large_synthetic.py`):**
   - `E05`: `N = 1e6`, `D = 12`, `K = 32`, `fixed_iter = 20`, `p = 1..8..12` (`seq`, `seq_simd`, `omp_thread_local`, `omp_fused_padded_simd`).
   - `E06`: `N = 100k`, `D = 12`, `K = 32`, `fixed_iter = 20`, `p = p_opt` (`omp_critical`, `omp_atomic`, `omp_thread_local`, `omp_fused_padded_simd`).
   - `E07`: `N = 1e6`, `D = 12`, `K = 32`, `p = p_opt`, trần `120s` (nếu vượt hạ xuống `5` iter với `>= 5` lượt hoặc ghi `TIMEOUT`).
@@ -406,3 +415,4 @@ Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, 
   - `E13`: Quét `K = {8, 32, 128}`, `N = 1e6`, `D = 12`, `p = p_opt` + đối chiếu `Peak RSS`.
   - `E14`: Tốc độ `init_kmeanspp` tuần tự vs song song ở `N = {100k, 1.33M}`, `K = {32, 128}`, `p = 1` và `p = p_opt`.
   - `E15`: Chất lượng hội tụ (`mode = tol`, `tol = 1e-6`, `max_iter = 100`), `N = 1e6`, `D = 12`, `K = 32`, `5` seeds, so sánh `forgy` và `kmeanspp` (`seq`, `omp_fused_padded_simd`), xuất `--sse-log`.
+  - `E18` *(mở rộng MPI tinh gọn)*: cấu hình neo `N = 1e6, D = 12, K = 32, fixed_iter = 20` và thêm mốc `K = 128` với `p = {1, 2, 4, 8}` tiến trình (`mpiexec -n p`), đối chiếu trực tiếp `kmeans_mpi` (chia đều `N/p` điểm, `MPI_Bcast` tâm ban đầu, `MPI_Allreduce` cộng gộp tâm/bộ đếm/SSE và đo tách `t_comm_ms`, cộng tổng `Peak RSS` toàn `p` tiến trình) với `kmeans_seq`, `omp_thread_local` và `omp_fused_padded_simd`.
