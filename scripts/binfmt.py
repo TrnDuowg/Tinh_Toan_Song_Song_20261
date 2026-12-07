@@ -18,7 +18,7 @@ def write_bin(path, arr):
         raise ValueError("dữ liệu chứa NaN/Inf")
     with open(path, "wb") as f:
         f.write(HEADER.pack(MAGIC, VERSION, arr.shape[0], arr.shape[1]))
-        f.write(arr.tobytes(order="C"))
+        arr.tofile(f)  # ghi trực tiếp, không tạo bản sao bytes
 
 
 def read_bin(path):
