@@ -134,6 +134,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Chạy sạch trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`): `mingw32-make clean`, `mingw32-make seq seq_simd omp mpi debug`, `mingw32-make test` (`9/9` binary gồm `test_kmeans` và `test_kmeans_debug` đều `[PASS]`), `mingw32-make test_mpi` (`[PASS] ranks=2, 4`), `mingw32-make -n asan` & `mingw32-make -n test_asan` (`exit 0`), kiểm tra `CR = 0` trên toàn bộ tệp tạo/sửa; riêng `make test_asan` chờ chạy thực tế trên GitHub Actions `ubuntu-latest` khi push.
 - Commit/issue liên quan: Nhánh `duong` (`T18`, `T19`, CI `ASan`/`UBSan`)
 
+### D11
+- Thời gian: 2026-12-07
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Triển khai biến thể tối ưu 1 lượt đọc `kmeans_omp_fused_padded_simd` (`T21`) trong `src/kmeans/kmeans_omp.cpp` và mở rộng `tests/test_kmeans.cpp` kiểm định đầy đủ biến thể mới.
+- Prompt hoặc tóm tắt prompt: Hiện thực hóa `run_kmeans_omp_fused_padded_simd` hợp nhất Pha 1 (gán cụm + tích lũy cục bộ căn lề 64 byte kết hợp `#pragma omp simd`) trong 1 lần duyệt DRAM, nối Pha 2 gộp bộ đệm luồng và tính SSE trên `c_new`, rà soát 5 trục với `code-reviewer` và kiểm chứng toàn bộ target Windows.
+- Kết quả: Cập nhật `src/kmeans/kmeans_omp.cpp` (`T21`), `tests/test_kmeans.cpp` (chạy đầy đủ ma trận ca biên, lịch và 3 tệp mẫu cho `OmpFusedPaddedSimd`) và `AI_USAGE.md` (`D11`).
+- Phần đã sử dụng: Kiến trúc `ThreadLocalScratch` dùng chung (`Aligned64Allocator` bước 64 byte), hàm gộp cụm `merge_single_cluster`, vùng song song 1-pass `run_kmeans_omp_fused_padded_simd` với `default(none)` + `schedule(runtime)` + `#pragma omp simd` và bộ kiểm thử `tests/test_kmeans.cpp`.
+- Chỉnh sửa của nhóm: Sau rà soát 5 trục, tách `ThreadLocalScratch` và `merge_single_cluster` để tránh trùng lặp giữa `OmpThreadLocal` và `OmpFusedPaddedSimd`, lưu `phase1_threads` từ Pha 1 truyền sang Pha 2 tránh lệch team size giữa hai vùng `omp parallel`, bổ sung vòng lặp kiểm tra tham số rỗng/`NaN`/`Inf` đối xứng cho `OmpFusedPaddedSimd`, và rà sạch ghi chú mang dấu vết ID tạm trong mã nguồn.
+- Kiểm chứng: Chạy sạch trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`): `mingw32-make clean`, `mingw32-make seq seq_simd omp mpi debug`, `mingw32-make test` (`9/9` binary gồm `test_kmeans` và `test_kmeans_debug` đều `[PASS]`), `mingw32-make test_mpi` (`[PASS] ranks=2, 4`), kiểm tra `OMP_THREAD_LIMIT={1,2}` và `OMP_DYNAMIC=TRUE`/`OMP_NUM_THREADS=1`/`OMP_SCHEDULE=dynamic,1`, biên dịch cú pháp `kmeans_omp.cpp` với `-DTARGET_SEQ`/`-DTARGET_SEQ_SIMD`/`-DTARGET_MPI` thoát mã `0`, và kiểm tra `CR = 0` trên toàn bộ tệp sửa.
+- Commit/issue liên quan: Nhánh `duong` (`T21`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1
