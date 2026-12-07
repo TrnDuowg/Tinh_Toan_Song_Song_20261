@@ -98,6 +98,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Chạy trực tiếp trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`) qua sạch `mingw32-make seq seq_simd omp mpi debug`, `mingw32-make test` (`[PASS]` trên `seq`, `seq_simd`, `omp`, `debug`), `mingw32-make test_mpi` (`[PASS]` ở `ranks=2` và `ranks=4`), và `mingw32-make -n asan`.
 - Commit/issue liên quan: Commit & merge `T03` trên nhánh `duong` vào `main`
 
+### D8
+- Thời gian: 2026-12-07
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện thiết kế PCAM trọng tâm Bài A2 (`docs/pcam_design.md`, `T07`) và triển khai phần lõi tuần tự + vector hóa + khởi tạo Forgy của A2 (`T15`).
+- Prompt hoặc tóm tắt prompt: Lập `docs/pcam_design.md` đủ 4 pha P-C-A-M (chú trọng nguyên lý song song hóa, tranh chấp `atomic`/`critical`/thread-local, phạm vi biến dùng chung/riêng và tiêu chí dừng K-means) theo định hướng làm A2 trước cho buổi thuyết trình 21/12; triển khai `src/kmeans/` (`kmeans_types.hpp`, `kmeans_variants.hpp`, `kmeans_common.hpp`, `kmeans_init.cpp`, `kmeans_seq.cpp`, `kmeans_seq_simd.cpp`), mở rộng `Makefile` thêm `test_kmeans_base` và viết `tests/test_kmeans_base.cpp`, rồi rà soát 5 trục và vá các điểm kiểm thử theo TDD.
+- Kết quả: Tạo `docs/pcam_design.md` (`124` dòng LF), 6 tệp nguồn `src/kmeans/` (`kmeans_types.hpp`, `kmeans_variants.hpp`, `kmeans_common.hpp`, `kmeans_init.cpp`, `kmeans_seq.cpp`, `kmeans_seq_simd.cpp`), `tests/test_kmeans_base.cpp` và cập nhật `Makefile` (toàn bộ LF, `CR = 0`).
+- Phần đã sử dụng: Tài liệu PCAM A2 (`docs/pcam_design.md`), kiến trúc dữ liệu & hợp đồng biến thể A2 (`kmeans_types.hpp`, `kmeans_variants.hpp`), thuật toán lấy mẫu Floyd $O(K)$ không lặp (`init_forgy`), cặp kernel `run_kmeans_seq` (`-fno-tree-vectorize`) và `run_kmeans_seq_simd` (`-O3 -march=native -fopenmp-simd`) cùng bộ kiểm thử `test_kmeans_base`.
+- Chỉnh sửa của nhóm: Sau rà soát 5 trục, thay phép nhân nghịch đảo `* (1.0 / cnt)` bằng phép chia IEEE 754 trực tiếp `sums[...] / static_cast<double>(cnt)` trong `finalize_centroids_from_buffers`, kiểm tra `initial_centroids`/`InitMethod` trước khi cấp phát `labels`, và bổ sung test cho nhánh dừng `tol` khi vẫn còn điểm đổi cụm (`changed_points > 0`), biên `N = 1, D = 1, K = 1`, chặn `InitMethod::KMeansPP` khi chưa truyền tâm, cũng như đối chiếu 3 bộ mẫu PR #7 (`data/sample/*.bin`).
+- Kiểm chứng: `mingw32-make clean && mingw32-make seq seq_simd omp mpi debug && mingw32-make test && mingw32-make test_mpi` trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`) đều PASS (`test_common` trên 4 target, `test_kmeans_base` ở cả `-O3` tách cờ lẫn `_GLIBCXX_DEBUG`, và `test_common_mpi` ở `ranks=2, 4`).
+- Commit/issue liên quan: Commit & merge `T07` và `T15` trên nhánh `duong` vào `main`
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1
