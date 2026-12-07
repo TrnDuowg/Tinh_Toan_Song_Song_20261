@@ -97,19 +97,28 @@ DEBUG_TARGETS := \
 ASAN_TARGETS := \
     $(if $(DOT_CLI_READY),bin/asan/dot_cli$(EXE),) \
     $(if $(KMEANS_CLI_READY),bin/asan/kmeans_cli$(EXE),) \
-    $(if $(TEST_COMMON_SRC),bin/test/test_common_asan$(EXE),)
+    $(if $(TEST_COMMON_SRC),bin/test/test_common_asan$(EXE),) \
+    $(if $(TEST_DOT_READY),bin/test/test_dot_asan$(EXE),) \
+    $(if $(TEST_KMEANS_BASE_READY),bin/test/test_kmeans_base_asan$(EXE),) \
+    $(if $(TEST_KMEANS_READY),bin/test/test_kmeans_asan$(EXE),)
 
 TEST_PREREQS := \
     $(if $(TEST_COMMON_SRC),bin/test/test_common_seq$(EXE) bin/test/test_common_seq_simd$(EXE) bin/test/test_common_omp$(EXE) bin/test/test_common_debug$(EXE),) \
     $(if $(TEST_KMEANS_BASE_READY),bin/test/test_kmeans_base$(EXE) bin/test/test_kmeans_base_debug$(EXE),) \
     $(if $(TEST_DOT_READY),bin/test/test_dot$(EXE),) \
-    $(if $(TEST_KMEANS_READY),bin/test/test_kmeans$(EXE),)
+    $(if $(TEST_KMEANS_READY),bin/test/test_kmeans$(EXE) bin/test/test_kmeans_debug$(EXE),)
+
+TEST_ASAN_PREREQS := \
+    $(if $(TEST_COMMON_SRC),bin/test/test_common_asan$(EXE),) \
+    $(if $(TEST_DOT_READY),bin/test/test_dot_asan$(EXE),) \
+    $(if $(TEST_KMEANS_BASE_READY),bin/test/test_kmeans_base_asan$(EXE),) \
+    $(if $(TEST_KMEANS_READY),bin/test/test_kmeans_asan$(EXE),)
 
 TEST_MPI_PREREQS := \
     $(if $(TEST_COMMON_MPI_SRC),bin/test/test_common_mpi$(EXE),) \
     $(if $(TEST_MPI_READY),bin/test/test_mpi$(EXE),)
 
-.PHONY: all seq seq_simd omp mpi debug asan test test_mpi clean
+.PHONY: all seq seq_simd omp mpi debug asan test test_asan test_mpi clean
 
 all: seq seq_simd omp mpi debug
 
@@ -201,6 +210,10 @@ bin/test/test_dot$(EXE): build/test/dot/test_dot.o build/test/dot/dot_seq.o buil
 	@$(call MKDIR_P,$(@D))
 	$(CXX) $^ -o $@ $(LDFLAGS_OMP)
 
+bin/test/test_dot_asan$(EXE): $(patsubst %.cpp,build/asan/%.o,$(TEST_DOT_SRCS))
+	@$(call MKDIR_P,$(@D))
+	$(CXX) $^ -o $@ $(LDFLAGS_ASAN)
+
 build/test/kmeans/kmeans_seq.o: src/kmeans/kmeans_seq.cpp
 	@$(call MKDIR_P,$(@D))
 	$(CXX) $(CXXFLAGS_SEQ) -c $< -o $@
@@ -229,6 +242,10 @@ bin/test/test_kmeans_base_debug$(EXE): $(patsubst %.cpp,build/debug/%.o,$(TEST_K
 	@$(call MKDIR_P,$(@D))
 	$(CXX) $^ -o $@ $(LDFLAGS_DEBUG)
 
+bin/test/test_kmeans_base_asan$(EXE): $(patsubst %.cpp,build/asan/%.o,$(TEST_KMEANS_BASE_SRCS))
+	@$(call MKDIR_P,$(@D))
+	$(CXX) $^ -o $@ $(LDFLAGS_ASAN)
+
 build/test/kmeans/test_kmeans.o: tests/test_kmeans.cpp
 	@$(call MKDIR_P,$(@D))
 	$(CXX) $(CXXFLAGS_OMP) -c $< -o $@
@@ -236,6 +253,14 @@ build/test/kmeans/test_kmeans.o: tests/test_kmeans.cpp
 bin/test/test_kmeans$(EXE): build/test/kmeans/test_kmeans.o build/test/kmeans/kmeans_init.o build/test/kmeans/kmeans_seq.o build/test/kmeans/kmeans_seq_simd.o build/test/kmeans/kmeans_omp.o
 	@$(call MKDIR_P,$(@D))
 	$(CXX) $^ -o $@ $(LDFLAGS_OMP)
+
+bin/test/test_kmeans_debug$(EXE): $(patsubst %.cpp,build/debug/%.o,$(TEST_KMEANS_SRCS))
+	@$(call MKDIR_P,$(@D))
+	$(CXX) $^ -o $@ $(LDFLAGS_DEBUG)
+
+bin/test/test_kmeans_asan$(EXE): $(patsubst %.cpp,build/asan/%.o,$(TEST_KMEANS_SRCS))
+	@$(call MKDIR_P,$(@D))
+	$(CXX) $^ -o $@ $(LDFLAGS_ASAN)
 
 test: $(TEST_PREREQS)
 ifneq ($(TEST_COMMON_SRC),)
@@ -259,8 +284,31 @@ else
 endif
 ifneq ($(TEST_KMEANS_READY),)
 	$(call RUN_BIN,bin/test/test_kmeans$(EXE))
+	$(call RUN_BIN,bin/test/test_kmeans_debug$(EXE))
 else
 	@echo [INFO] tests/test_kmeans.cpp or A2 sources not present yet; skipping test_kmeans
+endif
+
+test_asan: $(TEST_ASAN_PREREQS)
+ifneq ($(TEST_COMMON_SRC),)
+	$(call RUN_BIN,bin/test/test_common_asan$(EXE))
+else
+	@echo [INFO] tests/test_common.cpp not present yet; skipping test_common_asan
+endif
+ifneq ($(TEST_DOT_READY),)
+	$(call RUN_BIN,bin/test/test_dot_asan$(EXE))
+else
+	@echo [INFO] tests/test_dot.cpp or A1 sources not present yet; skipping test_dot_asan
+endif
+ifneq ($(TEST_KMEANS_BASE_READY),)
+	$(call RUN_BIN,bin/test/test_kmeans_base_asan$(EXE))
+else
+	@echo [INFO] tests/test_kmeans_base.cpp or T15 sources not present yet; skipping test_kmeans_base_asan
+endif
+ifneq ($(TEST_KMEANS_READY),)
+	$(call RUN_BIN,bin/test/test_kmeans_asan$(EXE))
+else
+	@echo [INFO] tests/test_kmeans.cpp or A2 sources not present yet; skipping test_kmeans_asan
 endif
 
 ifneq ($(IS_CMD),)

@@ -3,6 +3,8 @@
 # Shell scripts and Makefile must stay LF across Windows (MSYS2) and Linux CI
 *.sh text eol=lf
 Makefile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
 
 # Source and documentation files
 *.cpp text eol=lf
