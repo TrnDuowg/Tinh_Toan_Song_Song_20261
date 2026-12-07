@@ -27,7 +27,12 @@ def load_features(csv_path):
     missing = [c for c in FEATURES if c not in df.columns]
     if missing:
         raise SystemExit(f"thiếu cột: {missing}")
-    arr = df[FEATURES].to_numpy(dtype=np.float64)
+    if len(df) < 1:
+        raise SystemExit("tệp CSV không có dòng dữ liệu")
+    try:
+        arr = df[FEATURES].to_numpy(dtype=np.float64)
+    except ValueError as err:
+        raise SystemExit(f"có ô không phải số: {err}")
     if not np.isfinite(arr).all():
         raise SystemExit("dữ liệu có NaN/Inf/ô rỗng")
     return arr
