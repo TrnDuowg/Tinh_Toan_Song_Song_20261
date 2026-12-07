@@ -416,3 +416,18 @@ Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, 
   - `E14`: Tốc độ `init_kmeanspp` tuần tự vs song song ở `N = {100k, 1.33M}`, `K = {32, 128}`, `p = 1` và `p = p_opt`.
   - `E15`: Chất lượng hội tụ (`mode = tol`, `tol = 1e-6`, `max_iter = 100`), `N = 1e6`, `D = 12`, `K = 32`, `5` seeds, so sánh `forgy` và `kmeanspp` (`seq`, `omp_fused_padded_simd`), xuất `--sse-log`.
   - `E18` *(mở rộng MPI tinh gọn)*: cấu hình neo `N = 1e6, D = 12, K = 32, fixed_iter = 20` và thêm mốc `K = 128` với `p = {1, 2, 4, 8}` tiến trình (`mpiexec -n p`), đối chiếu trực tiếp `kmeans_mpi` (chia đều `N/p` điểm, `MPI_Bcast` tâm ban đầu, `MPI_Allreduce` cộng gộp tâm/bộ đếm/SSE và đo tách `t_comm_ms`, cộng tổng `Peak RSS` toàn `p` tiến trình) với `kmeans_seq`, `omp_thread_local` và `omp_fused_padded_simd`.
+
+### 8.1. Cấu hình máy chuẩn đo thực nghiệm (`T04`)
+
+| Tham số | Máy A1 (`a1_i7` — Quỳnh Anh) | Máy A2 (`a2_i5_13420h` — Dương) |
+| :--- | :--- | :--- |
+| **Model** | `GIGABYTE GAMING A16 CVH` | *(Theo `README.md`)* |
+| **CPU** | `13th Gen Intel(R) Core(TM) i7-13620H` | `13th Gen Intel(R) Core(TM) i5-13420H` (`4 P-core + 4 E-core`) |
+| **Số lõi / luồng** | `10` lõi vật lý / `16` luồng logic | `8` lõi vật lý / `12` luồng logic |
+| **Cache** | `L2 = 9,728 KB` (`9.5 MB`), `L3 = 24,576 KB` (`24 MB`) | *(Chưa ghi chi tiết trong `README.md`)* |
+| **RAM** | `1 × 16 GiB` Micron DDR5-5600 (chạy ở `5200 MT/s`, single-channel); OS thấy `16,395,496 KB` (≈ `15.64 GiB`); trống lúc đo `5,929,236 KB` (≈ `5.65 GiB`) | `15.73 GB` |
+| **Hệ điều hành** | `Microsoft Windows 11 Home Single Language` 64-bit (`Version 10.0.26100`, `Build 26100`) | `Microsoft Windows 11 Home Single Language` 64-bit (Build `26300`) |
+| **Trình biên dịch & OpenMP** | `g++ 16.2.0` (MSYS2 UCRT64, `C:\msys64\ucrt64\bin`) + `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1` (`mingw32-make`) | `g++ 16.2.0` (MSYS2 UCRT64) + `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1` (`mingw32-make`) |
+| **MPI đối chiếu** | Cần cài SDK MS-MPI MSYS2 (`mingw-w64-ucrt-x86_64-msmpi`) + MS-MPI Runtime (`mpiexec`) cho `E17` | Đã cài `ucrt64/mingw-w64-ucrt-x86_64-msmpi 10.1.1-27` (`-lmsmpi`) + Microsoft MPI Runtime `10.1.12498.52` |
+| **Python** | `Python 3.13.15` | `Python 3.14.3` |
+| **Ghi chú biên lớn** | `E03` (`A1`): `N = 1e8` (2 vector `double` ≈ `1.6 GB`) khả thi khi tắt app nền; dự phòng `N = 5e7` (≈ `800 MB`) nếu RAM trống hẹp | `E11` (`A2`): toàn bộ `1.33M × 12` (≈ `128 MB`), đủ dư dả cho cả bản `kmeans_mpi` `8` tiến trình |

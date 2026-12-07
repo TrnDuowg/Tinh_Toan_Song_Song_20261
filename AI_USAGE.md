@@ -10,7 +10,11 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 
 ## Lịch sử
 
-### 1
+Để tránh xung đột và trùng số thứ tự khi hai thành viên mở Pull Request song song trên hai nhánh riêng, nhật ký được tách theo từng thành viên với mã riêng (`D1, D2, ...` cho **Dương** trên nhánh `duong`; `QA1, QA2, ...` cho **Quỳnh Anh** trên nhánh `quynhanh`).
+
+## Phần A — Dương (nhánh `duong`)
+
+### D1
 - Thời gian: 2026-20-11 – 2026-12-04
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind) + Phản biện chéo từ mô hình ngoài
@@ -22,7 +26,7 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Rà soát thủ công cây thư mục, kiểm tra các mẫu loại trừ trong `.gitignore` (chặn dữ liệu lớn, `kaggle.json`, `.env*`, PDF tham khảo ở thư mục gốc nhưng giữ `data/sample/*.bin`).
 - Commit/issue liên quan: `025cf37`
 
-### 2
+### D2
 - Thời gian: 2026-12-06
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
@@ -34,7 +38,7 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Kiểm tra lại `git status`, xác nhận nội dung checklist khớp với cấu trúc C++17/OpenMP (`default(none)`, không `-ffast-math`, `make test`, `make asan`).
 - Commit/issue liên quan: `e92dca7` (và PR/commit cập nhật `AI_USAGE.md`, `CONTRIBUTIONS.md`)
 
-### 3
+### D3
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
@@ -46,7 +50,7 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Biên dịch kiểm tra cú pháp các `struct` và `static_assert` trong hợp đồng (`BinHeader == 24` byte, `DotConfig/Result`, `KMeansConfig/Result`) bằng `g++ -std=c++17 -O3 -Wall -Wextra -Werror -fsyntax-only` đạt `exit code 0`; kiểm tra `git status` xác nhận `tai_lieu_tham_khao/` bị bỏ qua.
 - Commit/issue liên quan: `5b61941`, `b7f0e9c`, `394c383` và PR/commit gộp `docs/interface_contract.md` (`T02`)
 
-### 4
+### D4
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
@@ -58,7 +62,7 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Kiểm tra cú pháp cấu trúc dữ liệu hợp đồng bằng `g++ -std=c++17 -O3 -Wall -Wextra -Werror -fsyntax-only` (`exit code 0`); biên dịch và chạy thử các hàm tập thể MS-MPI (`MPI_Bcast`, `MPI_Scatterv`, `MPI_Allreduce` với `MPI_UINT64_T`, `MPI_Reduce`) bằng `mpiexec.exe -n 4` đạt `exit code 0`.
 - Commit/issue liên quan: `ebeb1bb` (`218af1b` trên `main`)
 
-### 5
+### D5
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
@@ -68,7 +72,33 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Phần đã sử dụng: Nội dung đồng bộ các đầu mục phân công, cấu hình 2 máy chuẩn và đường dẫn script `scripts/run_benchmarks.py`.
 - Chỉnh sửa của nhóm: Giữ nguyên tỷ lệ `50% / 50%` ở `CONTRIBUTIONS.md`, cập nhật chính xác GitHub ID `hoquynhanh060705-netizen`, và loại bỏ hoàn toàn dấu vết cũ (`run_benchmarks.sh`, `24/12/2026`).
 - Kiểm chứng: Quét đối chiếu chuỗi cũ trên toàn repo (`CONTRIBUTIONS.md`, `README.md`, `docs/`, `.github/`) không còn `run_benchmarks.sh`, `24/12`, `[Cập nhật GitHub ID]`; kiểm tra Google Sheet không còn `run_benchmarks.sh`.
-- Commit/issue liên quan: Commit và merge bản đồng bộ `CONTRIBUTIONS.md` / `README.md` lên `main`
+- Commit/issue liên quan: `d1b9f5c` (`8fef531` trên `main`)
+
+### D6
+- Thời gian: 2026-12-07
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Xử lý xung đột khi ghép nhánh `origin/quynhanh` (`1057940`, `857fc84`) vào `main`, tách cấu trúc `AI_USAGE.md` thành hai vùng riêng (`D*` cho Dương, `QA*` cho Quỳnh Anh) và cập nhật quy ước trong `docs/contributing_guide.md` cùng mẫu PR.
+- Prompt hoặc tóm tắt prompt: Tách riêng nhật ký AI thành `D1..` và `QA1..` để tránh trùng số thứ tự giữa hai nhánh song song; ghép mục `8.1` cấu hình máy chuẩn từ `origin/quynhanh` vào `docs/interface_contract.md` và đồng bộ mã trên Google Sheet.
+- Kết quả: Hoàn tất merge nhánh `origin/quynhanh` vào `main`, chuẩn hóa `AI_USAGE.md`, cập nhật `docs/interface_contract.md` (§8.1), `docs/contributing_guide.md` và `.github/pull_request_template.md`.
+- Phần đã sử dụng: Cấu trúc phân tách `Phần A (D*)` / `Phần B (QA*)` và ghép nội dung §8.1 từ nhánh `quynhanh`.
+- Chỉnh sửa của nhóm: Giữ nguyên toàn bộ nội dung gốc các mục của hai thành viên, chỉ chuyển mã định danh sang `D1..D6` / `QA1` và bổ sung thông tin MS-MPI vào bảng `8.1`.
+- Kiểm chứng: Kiểm tra không còn dấu vết xung đột Git (`<<<<<<<`, `=======`, `>>>>>>>`) trên toàn bộ tệp đã merge; đọc kiểm Google Sheet (`B20 = 0`, đủ log B.1/B.2).
+- Commit/issue liên quan: Merge Commit nhánh `origin/quynhanh` vào `main` (`T08`)
+
+## Phần B — Quỳnh Anh (nhánh `quynhanh`)
+
+### QA1
+- Thời gian: 2026-12-07
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Thiết lập nhánh cá nhân `quynhanh`, tải bộ dữ liệu Kaggle vào `data/raw/`, đo thông số máy chuẩn A1 (`T04`), cài đặt toolchain MSYS2 UCRT64 (`g++`, `libgomp`, `mingw32-make`) và cập nhật thông số lên `docs/interface_contract.md` cùng Google Sheet theo dõi.
+- Prompt hoặc tóm tắt prompt: Kéo repo và đọc các tài liệu `.md`/Google Sheet kế hoạch; tạo nhánh `quynhanh`; tải bộ dữ liệu *Electric Motor Temperature* về `data/raw/`; đo chi tiết CPU/RAM/OS của máy tính hiện tại; cài MSYS2 UCRT64 (`g++ 16.2.0`, `libgomp 16.2.0-7`, `mingw32-make`) và thêm vào `PATH`; ghi cấu hình máy A1 vào `docs/interface_contract.md` và cập nhật Google Sheet.
+- Kết quả: Hoàn thành `T04` cho Máy A1 (`i7-13620H`, 10 lõi/16 luồng, `15.64 GiB` RAM DDR5-5200 single-channel, Windows 11 Build `26100`, `g++ 16.2.0`, `libgomp 16.2.0-7`, `GNU Make 4.4.1`, `Python 3.13.15`); bổ sung mục 8.1 vào `docs/interface_contract.md`.
+- Phần đã sử dụng: Quy trình cài đặt MSYS2 UCRT64, lệnh đo phần cứng WMI/CIM trên PowerShell và bảng tóm tắt cấu hình mục 8.1 trong `docs/interface_contract.md`.
+- Chỉnh sửa của nhóm: Đối chiếu ngưỡng RAM khả dụng thực tế (`~5.65 GiB` trống lúc đo) để chốt phương án chạy `E03` (`N = 1e8` khi tắt ứng dụng nền, dự phòng `5e7`) và kiểm tra `data/raw/` bị `.gitignore` chặn.
+- Kiểm chứng: Biên dịch và chạy thử chương trình C++17 + OpenMP với `-std=c++17 -O3 -march=native -Wall -Wextra -Werror -fopenmp` cho kết quả `_OPENMP=202111`, `max_threads=16`, `sum=16`; xác nhận `git status` sạch, không sót dữ liệu lớn.
+- Commit/issue liên quan: `1057940`, `857fc84` (trên nhánh `quynhanh`)
 
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.

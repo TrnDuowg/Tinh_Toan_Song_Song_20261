@@ -48,5 +48,5 @@ Ví dụ hợp lệ:
 1. Mã nguồn biên dịch sạch không lỗi, không cảnh báo trên các target liên quan.
 2. Chạy đạt `mingw32-make test` và `mingw32-make debug` trên Windows (kèm `make asan` trên Linux/CI nếu có thay đổi quản lý bộ nhớ C/C++).
 3. Kiểm tra `git status` không sót file dữ liệu lớn (`data/raw/`, `data/processed/`, `*.bin` ngoài `data/sample/`), không chứa `kaggle.json`, `.env*` hay tệp tham khảo ngoài.
-4. Điền đầy đủ mẫu mô tả Pull Request và cập nhật mục mới vào [AI_USAGE.md](../AI_USAGE.md) nếu có sử dụng AI hỗ trợ.
+4. Điền đầy đủ mẫu mô tả Pull Request và cập nhật mục mới vào [AI_USAGE.md](../AI_USAGE.md) đúng vùng của mình (`D<số>` cho Dương ở Phần A; `QA<số>` cho Quỳnh Anh ở Phần B) nếu có sử dụng AI hỗ trợ.
 5. Mọi số liệu, bảng và biểu đồ đưa vào `results/` phải được sinh trực tiếp từ phép đo thật qua `scripts/plot_results.py`, không chỉnh sửa thủ công.

@@ -21,4 +21,4 @@ Ai thực hiện và ai phụ trách kiểm tra chéo phần thay đổi này?
 Chi tiết:
 
 ## Minh chứng kiểm thử & AI_USAGE
-Dán kết quả chạy test / lệnh đã kiểm tra và ghi số mục tương ứng trong `AI_USAGE.md` (nếu có dùng AI).
+Dán kết quả chạy test / lệnh đã kiểm tra và ghi mã mục tương ứng trong `AI_USAGE.md` (`D*` cho Dương hoặc `QA*` cho Quỳnh Anh, nếu có dùng AI).
