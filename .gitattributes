@@ -1,6 +1,6 @@
 * text=auto
 
-# Shell scripts and Makefile must stay LF for WSL2/Linux execution
+# Shell scripts and Makefile must stay LF across Windows (MSYS2) and Linux CI
 *.sh text eol=lf
 Makefile text eol=lf
 
