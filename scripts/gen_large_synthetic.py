@@ -5,7 +5,9 @@
 --dist skewed : trọng số cụm w_k ~ 1/(k+1), cụm 0 rất lớn (thí nghiệm E08).
 """
 import argparse
+import math
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -44,8 +46,9 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
-    if a.n < 1 or a.d < 1 or a.k < 1 or a.k > a.n or not a.std >= 0.0:
+    if a.n < 1 or a.d < 1 or a.k < 1 or a.k > a.n or not math.isfinite(a.std) or a.std < 0.0:
         p.error("cần n >= 1, d >= 1, 1 <= k <= n, std >= 0")
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     write_bin(a.out, generate(a.dist, a.n, a.d, a.k, a.std, a.seed))
     print(f"da ghi {a.out}: dist={a.dist} n={a.n} d={a.d} k={a.k}")
     return 0
