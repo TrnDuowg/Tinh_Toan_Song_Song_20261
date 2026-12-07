@@ -148,5 +148,17 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Đọc lại `.bin` bằng `binfmt.read_bin` (kiểm tra magic, version, kích thước, `isfinite`); xác nhận tính tất định theo seed, tổng kích thước cụm `skewed` bằng `N`; chạy `prepare_kaggle.py` trên CSV giả 3000 dòng. Sau review: các ca biên mới (`--std inf`, `--out` thư mục chưa có, CSV thiếu cột/ô chữ) trả mã lỗi gọn thay vì traceback.
 - Commit/issue liên quan: `e142e9a`, `91d7776`, `9d0aec3`, `17cbeac`, `9b76a25` và Pull Request #7 (nhánh `quynhanh`).
 
+### QA3
+- Thời gian: 2026-12-07
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Viết các biến thể Bài A1 không dùng MPI: `dot_types.hpp`, `dot_common.hpp`, `dot_variants.hpp`, `dot_seq.cpp`, `dot_seq_simd.cpp`, `dot_omp.cpp` (`false_sharing`, `padded`, `reduction`), `main_dot.cpp` và `tests/test_dot.cpp`.
+- Prompt hoặc tóm tắt prompt: Sau khi Quỳnh Anh nhận toàn bộ Bài A1, cài đặt theo `docs/interface_contract.md` mục 3.1, 4.1, 5.1, 6.1: sinh vector xác định, tham chiếu Kahan `long double`, băng thông, JSON `A1-Dot`, mã thoát; kiểm thử biên (`N = 0`, `N < threads`, lịch/chunk, `reps`).
+- Kết quả: Các tệp trên; `make seq seq_simd omp debug asan` biên dịch sạch với `-Wall -Wextra -Werror`, `bin/test/test_dot` PASS, chạy `dot_cli` trên các target `debug` và `asan` (ASan/UBSan) không báo lỗi.
+- Phần đã sử dụng: Toàn bộ mã sau khi Quỳnh Anh rà soát.
+- Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát và build lại trên Windows MSYS2 UCRT64 bằng `mingw32-make`.)*
+- Kiểm chứng: Build và test trên Linux (g++, libgomp) trong môi trường của Claude; chưa chạy trên máy Windows chuẩn. Phát hiện `rel_error` của tổng tuần tự đạt `~1.3e-11` ở `N = 2e7` và `~4.3e-11` ở `N = 1e8`, vượt ngưỡng `1e-11` của hợp đồng; `dot_cli` chỉ in cảnh báo (xem mô tả PR).
+- Commit/issue liên quan: xem Pull Request của nhánh `a1-dot`.
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
