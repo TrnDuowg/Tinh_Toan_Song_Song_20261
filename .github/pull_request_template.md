@@ -9,7 +9,7 @@ Ai thực hiện và ai phụ trách kiểm tra chéo phần thay đổi này?
 
 ## Kiểm thử
 - [ ] Biên dịch sạch không cảnh báo (`-Wall -Wextra -Werror`, không bật `-ffast-math`).
-- [ ] Bộ kiểm thử liên quan chạy đạt (`make test` và `make asan` với mã C/C++).
+- [ ] Bộ kiểm thử liên quan chạy đạt (`mingw32-make test` và `mingw32-make debug` với mã C/C++; chạy `make asan` trên Linux/CI nếu có).
 - [ ] Các vùng OpenMP mới/sửa đều khai báo `default(none)` và giữ đúng tính tuần tự tương đương.
 - [ ] Giao diện hàm, định dạng `.bin`, cờ CLI và CSV khớp với `docs/interface_contract.md`.
 - [ ] Không sửa ngoài phạm vi hoặc làm hỏng phần code của thành viên còn lại.

@@ -1,6 +1,6 @@
 # Hướng dẫn làm việc nhóm và quy chuẩn code
 
-Tài liệu này quy định quy trình Git, cách viết commit, chuẩn biên dịch C++17/OpenMP và kiểm thử chung cho Dương và Quỳnh Anh. (Bảng tổng hợp đóng góp nộp bài xem riêng tại [CONTRIBUTIONS.md](CONTRIBUTIONS.md).)
+Tài liệu này quy định quy trình Git, cách viết commit, chuẩn biên dịch C++17/OpenMP và kiểm thử chung cho Dương và Quỳnh Anh. (Bảng tổng hợp đóng góp nộp bài xem riêng tại [CONTRIBUTIONS.md](../CONTRIBUTIONS.md).)
 
 ## 1. Quy trình nhánh Git và Pull Request
 - Nhóm dùng 3 nhánh: `main` (nhánh chuẩn chạy được và qua test), `duong`, `quynhanh`.
@@ -39,14 +39,14 @@ Ví dụ hợp lệ:
   - `seq`: biên dịch với `-O3 -fno-tree-vectorize` (không dùng `-fopenmp`).
   - `seq_simd`: biên dịch với `-O3 -march=native -fopenmp-simd` (không liên kết `libgomp`).
   - `omp`: biên dịch với `-O3 -march=native -fopenmp`.
-  - `asan`: biên dịch với `-O1 -g -fsanitize=address,undefined` để kiểm tra rò rỉ bộ nhớ và lỗi hành vi không xác định.
+  - `debug`: biên dịch trên Windows với `-O0 -g -D_GLIBCXX_DEBUG` để kiểm tra biên container và gỡ lỗi (`make asan` với `-fsanitize=address,undefined` chỉ chạy trên môi trường Linux / GitHub Actions CI do MinGW-w64 trên MSYS2 không đi kèm sẵn `libasan`/`libubsan`).
   - Bắt buộc bật `-Wall -Wextra -Werror` và **không bật `-ffast-math`** để giữ nguyên kiểm tra `NaN`/`Inf` theo chuẩn IEEE 754.
 - **An toàn OpenMP:** Mọi khối `#pragma omp parallel` phải khai báo `default(none)` và liệt kê tường minh biến `shared`/`private`/`reduction`. Đo thời gian bằng `std::chrono::steady_clock`, không dùng `std::clock()`.
 - **Tính đọc hiểu:** Viết hàm gọn, đặt tên biến rõ nghĩa; tránh viết tắt khó hiểu hoặc lồng biểu thức điều kiện phức tạp.
 
 ## 4. Kiểm tra trước khi mở PR
 1. Mã nguồn biên dịch sạch không lỗi, không cảnh báo trên các target liên quan.
-2. Chạy đạt `make test` và `make asan` (nếu có thay đổi code C/C++).
+2. Chạy đạt `mingw32-make test` và `mingw32-make debug` trên Windows (kèm `make asan` trên Linux/CI nếu có thay đổi quản lý bộ nhớ C/C++).
 3. Kiểm tra `git status` không sót file dữ liệu lớn (`data/raw/`, `data/processed/`, `*.bin` ngoài `data/sample/`), không chứa `kaggle.json`, `.env*` hay tệp tham khảo ngoài.
-4. Điền đầy đủ mẫu mô tả Pull Request và cập nhật mục mới vào [AI_USAGE.md](AI_USAGE.md) nếu có sử dụng AI hỗ trợ.
+4. Điền đầy đủ mẫu mô tả Pull Request và cập nhật mục mới vào [AI_USAGE.md](../AI_USAGE.md) nếu có sử dụng AI hỗ trợ.
 5. Mọi số liệu, bảng và biểu đồ đưa vào `results/` phải được sinh trực tiếp từ phép đo thật qua `scripts/plot_results.py`, không chỉnh sửa thủ công.

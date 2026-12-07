@@ -5,17 +5,17 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 ## Phạm vi sử dụng AI
 - **Vai trò của AI trong bài tập lớn (chỉ dùng tham khảo và hỗ trợ có kiểm soát):**
   - **Nhóm dùng AI để:** Tra cứu khái niệm và cấu trúc chuẩn (PCAM, OpenMP, tránh false sharing); phản biện kế hoạch thí nghiệm OFAT; gợi ý ca kiểm thử biên; giải thích lỗi biên dịch/sanitizer; tham khảo mẫu cấu hình ban đầu (`.gitignore`, `.gitattributes`, `CONTRIBUTING.md`, mẫu PR) và tham khảo gợi ý cho một vài đoạn mã kỹ thuật nhỏ.
-  - **Nhóm trực tiếp tự làm:** Dương và Quỳnh Anh tự viết mã nguồn thuật toán A1 & A2, tự xây dựng script xử lý dữ liệu/đo đạc/biểu đồ, tự đọc hiểu và chỉnh sửa lại mọi đoạn tham khảo, tự chạy toàn bộ bộ test (`make test`, `make asan`), trực tiếp thu số liệu thực nghiệm trên WSL2 và viết Báo cáo/Slide.
+  - **Nhóm trực tiếp tự làm:** Dương và Quỳnh Anh viết mã nguồn thuật toán A1 & A2 trong đó có sự trợ giúp của AI, tự xây dựng script xử lý dữ liệu/đo đạc/biểu đồ, tự đọc hiểu và chỉnh sửa lại mọi đoạn tham khảo, tự chạy toàn bộ bộ test (`mingw32-make test`, `mingw32-make debug`), trực tiếp thu số liệu thực nghiệm trên máy chuẩn Windows (MSYS2 UCRT64) và viết Báo cáo/Slide.
   - **Không sử dụng AI cho:** Giao AI viết trọn gói thuật toán hoặc toàn bộ bài tập lớn; dùng AI tạo số liệu, log hay biểu đồ giả; che giấu việc sử dụng AI; đưa khóa truy cập (`kaggle.json`, `.env*`) hay thông tin cá nhân lên dịch vụ công cộng.
 
 ## Lịch sử
 
 ### 1
-- Thời gian: 2026-12-02 – 2026-12-04
-- Người sử dụng: Dương (`TrnDuowg`)
+- Thời gian: 2026-20-11 – 2026-12-04
+- Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind) + Phản biện chéo từ mô hình ngoài
 - Mục đích: Thiết kế quy trình PCAM định hướng, lập kế hoạch thực nghiệm OFAT, phản biện cấu trúc dự án/Makefile/Git và dựng khung thư mục ban đầu (`T01`).
-- Prompt hoặc tóm tắt prompt: Thảo luận phương án thiết kế PCAM và lịch 23 ngày cho bài A1 (tích vô hướng) và A2 Chủ đề 6 (K-means song song); phản biện tính hợp lệ của bảng theo dõi tiến độ, cấu trúc thư mục, cờ biên dịch và quy trình nhánh Git; dựng bộ tệp khung ban đầu.
+- Prompt hoặc tóm tắt prompt: Thảo luận phương án thiết kế PCAM cho bài A1 (tích vô hướng) và A2 Chủ đề 6 (K-means song song); phản biện tính hợp lệ của bảng theo dõi tiến độ, cấu trúc thư mục, cờ biên dịch và quy trình nhánh Git; dựng bộ tệp khung ban đầu.
 - Kết quả: Chốt kế hoạch thực nghiệm OFAT, bảng theo dõi Google Sheet 1 tab, và khung thư mục ban đầu (`.gitignore`, `.gitattributes`, `README.md`, `THIRD_PARTY_NOTICES.md`, `AI_USAGE.md`, `CONTRIBUTIONS.md`, `requirements.txt`).
 - Phần đã sử dụng: Cấu trúc thư mục và các tệp cấu hình/tài liệu khung ban đầu của `T01`.
 - Chỉnh sửa của nhóm: Điều chỉnh lịch thực tế từ 02/12 đến 25/12, đổi tiêu đề sang bài tập lớn, tách nhánh `duong` và `quynhanh` làm việc qua Merge Commit, tiếp tục thảo luận chốt bộ dữ liệu cho A2 trước khi viết `T02`.
@@ -24,7 +24,7 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 
 ### 2
 - Thời gian: 2026-12-06
-- Người sử dụng: Dương (`TrnDuowg`)
+- Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
 - Mục đích: Chuẩn hóa quy trình commit, quy chuẩn biên dịch C++17/OpenMP và mẫu mô tả Pull Request trên GitHub.
 - Prompt hoặc tóm tắt prompt: Tạo tệp `CONTRIBUTING.md` và mẫu mô tả Pull Request phù hợp với dự án C++17 + OpenMP (loại bỏ các quy tắc nội bộ không cần thiết), cập nhật lại phân công cùng viết Báo cáo và làm Slide cho cả hai thành viên.
