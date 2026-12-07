@@ -34,5 +34,17 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Kiểm tra lại `git status`, xác nhận nội dung checklist khớp với cấu trúc C++17/OpenMP (`default(none)`, không `-ffast-math`, `make test`, `make asan`).
 - Commit/issue liên quan: `e92dca7` (và PR/commit cập nhật `AI_USAGE.md`, `CONTRIBUTIONS.md`)
 
+### 3
+- Thời gian: 2026-12-07
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Đồng bộ môi trường Windows 11 MSYS2 UCRT64, chặn thư mục `tai_lieu_tham_khao/` khỏi Git và soạn thảo hợp đồng giao diện hệ thống `docs/interface_contract.md` (`T02`).
+- Prompt hoặc tóm tắt prompt: Cập nhật cấu hình máy chuẩn, thêm `tai_lieu_tham_khao/` vào `.gitignore`, sửa chú thích `.gitattributes`, rồi thiết kế và phản biện chéo `docs/interface_contract.md` (header `.bin` 24 byte, `DotConfig/Result`, `KMeansConfig/Result`, CLI, lược đồ JSON/CSV và bảng ánh xạ `E01–E15`).
+- Kết quả: Hoàn thiện `docs/interface_contract.md`, cập nhật `.gitignore` và `.gitattributes`.
+- Phần đã sử dụng: Bố cục đặc tả `docs/interface_contract.md` và các quy tắc chặn/chuẩn hóa dòng cuối trong `.gitignore`, `.gitattributes`.
+- Chỉnh sửa của nhóm: Rà soát phản biện chéo bổ sung 20 điểm kiểm soát biên (lọc `!std::isfinite`, cắt lát `limit_n/limit_d`, `ddof=0` cho Z-score, phân tách `t_assign/t_update` 2 pha cho `critical/atomic`, đánh giá SSE trên `c_new`, quy ước `TIMEOUT` 120s cho `E07` và chống trùng tệp SSE).
+- Kiểm chứng: Biên dịch kiểm tra cú pháp các `struct` và `static_assert` trong hợp đồng (`BinHeader == 24` byte, `DotConfig/Result`, `KMeansConfig/Result`) bằng `g++ -std=c++17 -O3 -Wall -Wextra -Werror -fsyntax-only` đạt `exit code 0`; kiểm tra `git status` xác nhận `tai_lieu_tham_khao/` bị bỏ qua.
+- Commit/issue liên quan: `5b61941`, `b7f0e9c`, `394c383` và PR/commit gộp `docs/interface_contract.md` (`T02`)
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
