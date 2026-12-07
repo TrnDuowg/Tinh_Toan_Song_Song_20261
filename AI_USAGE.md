@@ -46,5 +46,17 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Biên dịch kiểm tra cú pháp các `struct` và `static_assert` trong hợp đồng (`BinHeader == 24` byte, `DotConfig/Result`, `KMeansConfig/Result`) bằng `g++ -std=c++17 -O3 -Wall -Wextra -Werror -fsyntax-only` đạt `exit code 0`; kiểm tra `git status` xác nhận `tai_lieu_tham_khao/` bị bỏ qua.
 - Commit/issue liên quan: `5b61941`, `b7f0e9c`, `394c383` và PR/commit gộp `docs/interface_contract.md` (`T02`)
 
+### 4
+- Thời gian: 2026-12-07
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Thiết lập nhánh cá nhân `quynhanh`, tải bộ dữ liệu Kaggle vào `data/raw/`, đo thông số máy chuẩn A1 (`T04`), cài đặt toolchain MSYS2 UCRT64 (`g++`, `libgomp`, `mingw32-make`) và cập nhật thông số lên `docs/interface_contract.md` cùng Google Sheet theo dõi.
+- Prompt hoặc tóm tắt prompt: Kéo repo và đọc các tài liệu `.md`/Google Sheet kế hoạch; tạo nhánh `quynhanh`; tải bộ dữ liệu *Electric Motor Temperature* về `data/raw/`; đo chi tiết CPU/RAM/OS của máy tính hiện tại; cài MSYS2 UCRT64 (`g++ 16.2.0`, `libgomp`, `mingw32-make`) và thêm vào `PATH`; ghi cấu hình máy A1 vào `docs/interface_contract.md` và cập nhật Google Sheet.
+- Kết quả: Hoàn thành `T04` cho Máy A1 (`i7-13620H`, 10 lõi/16 luồng, `15.64 GiB` RAM DDR5-5200 single-channel, Windows 11 Build `26100`, `g++ 16.2.0`, `libgomp 16.2.0-7`, `GNU Make 4.4.1`, `Python 3.13.15`); bổ sung mục 8.1 vào `docs/interface_contract.md`.
+- Phần đã sử dụng: Quy trình cài đặt MSYS2 UCRT64, lệnh đo phần cứng WMI/CIM trên PowerShell và bảng tóm tắt cấu hình mục 8.1 trong `docs/interface_contract.md`.
+- Chỉnh sửa của nhóm: Đối chiếu ngưỡng RAM khả dụng thực tế (`~5.65 GiB` trống lúc đo) để chốt phương án chạy `E03` (`N = 1e8` khi tắt ứng dụng nền, dự phòng `5e7`) và kiểm tra `data/raw/` bị `.gitignore` chặn.
+- Kiểm chứng: Biên dịch và chạy thử chương trình C++17 + OpenMP với `-std=c++17 -O3 -march=native -Wall -Wextra -Werror -fopenmp` cho kết quả `_OPENMP=202111`, `max_threads=16`, `sum=16`; xác nhận `git status` sạch, không sót dữ liệu lớn.
+- Commit/issue liên quan: `1057940` (và commit cập nhật `AI_USAGE.md` trên nhánh `quynhanh`)
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
