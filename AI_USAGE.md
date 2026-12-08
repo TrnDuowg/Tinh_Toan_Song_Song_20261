@@ -196,5 +196,17 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: `mingw32-make test` trên Windows MSYS2 UCRT64 (g++ 16.2) PASS toàn bộ (`test_common`, `test_dot`, `test_kmeans_base`, `test_kmeans`, kể cả bản `_debug`); biên dịch `-fsyntax-only` `kmeans_init.cpp` với cờ `seq`, `seq_simd`, `mpi` (không OpenMP) không cảnh báo. ASan/UBSan chạy trên CI Linux khi push.
 - Commit/issue liên quan: `12d10a9`, `659e54f`, `a509866` (nhánh `quynhanh`).
 
+### QA5
+- Thời gian: 2026-12-08
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Hoàn tất `T17`: hàm `write_sse_log` ghi lịch sử SSE (đã lưu trên RAM trong vòng lặp) ra CSV `--sse-log` sau khi `t_compute_ms` dừng; khóa bằng test hai chế độ `fixed_iter`/`tol`.
+- Prompt hoặc tóm tắt prompt: Lên plan T17 theo Sheet và `docs/interface_contract.md` (mục 4 "chống nhiễu I/O", 5.2, 5.3, 6.2); Quỳnh Anh bổ sung yêu cầu (include guard, `binary | trunc`, locale `C`, từ chối NaN/Inf, kiểm tra `flush`/`close`; test dùng tệp tạm duy nhất + RAII, đọc nhị phân kiểm tra không có `\r`, kiểm tra `pos == field.size()`, ca đường dẫn rỗng, 2 test biên `Tol`; ghi thứ tự gọi vào hợp đồng mục 5.2 và mục 7).
+- Kết quả: `src/kmeans/sse_log.hpp` (mới), test `test_write_sse_log` và `test_tol_mode_edges` trong `tests/test_kmeans_base.cpp`, cập nhật `docs/interface_contract.md` mục 5.2 và 7. Rà soát xác nhận các runner hiện có đã `reserve(max_iter)` và không có I/O trong vòng Lloyd.
+- Phần đã sử dụng: Toàn bộ mã sau khi Quỳnh Anh rà soát.
+- Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát.)*
+- Kiểm chứng: `mingw32-make test` trên Windows MSYS2 UCRT64 (g++ 16.2) PASS toàn bộ, kể cả bản `_debug`. Lần chạy đầu phát hiện kỳ vọng `changed_points` ở vòng 2 của test biên tính tay sai (thực tế `1`, không phải `2`); đã sửa test, mã không đổi.
+- Commit/issue liên quan: xem nhánh `quynhanh` (commit `feat(a2): add post-compute SSE history writer for --sse-log (T17)` và commit tài liệu đi kèm).
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.

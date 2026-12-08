@@ -297,6 +297,8 @@ Các tệp thực thi biên dịch vào `bin/<target>/`: `dot_cli`, `kmeans_cli`
 | `--sse-log` | path | Tùy chọn | Ghi CSV thô lịch sử vòng lặp (`iter,sse,changed_points,iter_ms`) sau khi tính xong (rank `0` với MPI) |
 | `--json` | flag | Mặc định tắt | In 1 đối tượng JSON duy nhất ra `stdout` (rank `0` với MPI) |
 
+**Thứ tự gọi `--sse-log` trong `main_kmeans.cpp` / `main_kmeans_mpi.cpp` (`T17`):** chỉ khi `!opts.sse_log_path.empty()` (và `rank == 0` với MPI), gọi `ttss_kmeans::write_sse_log(opts.sse_log_path, res.history)` (`src/kmeans/sse_log.hpp`) **sau khi** runner đã trả về `res` (tức `t_compute_ms` đã dừng) và **trước khi** in `--json`. Ghi thất bại ném `std::runtime_error` → mã thoát `1`, không in JSON. Tệp ghi đè (`trunc`), xuống dòng LF, locale `C`, `sse` và `iter_ms` in `17` chữ số có nghĩa (`max_digits10`) để đọc lại đúng từng bit; giá trị không hữu hạn bị từ chối trước khi mở tệp.
+
 ### 5.3. Quy ước Exit Code
 - `0`: Thành công (`OK`).
 - `1`: Lỗi hệ thống / mở hoặc ghi tệp thất bại (kể cả `--sse-log`) / cấp phát bộ nhớ thất bại.
@@ -391,7 +393,7 @@ Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, 
 - `Makefile`
 - `src/common/bin_io.hpp`, `src/common/timer.hpp`, `src/common/memory.hpp`, `src/common/cli.hpp`
 - `src/dot/dot_types.hpp`, `src/dot/dot_variants.hpp`, `src/dot/dot_seq.cpp`, `src/dot/dot_seq_simd.cpp`, `src/dot/dot_omp.cpp`, `src/dot/dot_mpi.cpp`, `src/dot/main_dot.cpp`, `src/dot/main_dot_mpi.cpp`
-- `src/kmeans/kmeans_types.hpp`, `src/kmeans/kmeans_variants.hpp`, `src/kmeans/kmeans_init.cpp`, `src/kmeans/kmeans_seq.cpp`, `src/kmeans/kmeans_seq_simd.cpp`, `src/kmeans/kmeans_omp.cpp`, `src/kmeans/kmeans_mpi.cpp`, `src/kmeans/main_kmeans.cpp`, `src/kmeans/main_kmeans_mpi.cpp`
+- `src/kmeans/kmeans_types.hpp`, `src/kmeans/kmeans_variants.hpp`, `src/kmeans/sse_log.hpp`, `src/kmeans/kmeans_init.cpp`, `src/kmeans/kmeans_seq.cpp`, `src/kmeans/kmeans_seq_simd.cpp`, `src/kmeans/kmeans_omp.cpp`, `src/kmeans/kmeans_mpi.cpp`, `src/kmeans/main_kmeans.cpp`, `src/kmeans/main_kmeans_mpi.cpp`
 - `scripts/prepare_kaggle.py`, `scripts/gen_large_synthetic.py`, `scripts/run_benchmarks.py`, `scripts/plot_results.py`
 - `tests/test_dot.cpp`, `tests/test_kmeans.cpp`, `tests/test_mpi.cpp`
 
