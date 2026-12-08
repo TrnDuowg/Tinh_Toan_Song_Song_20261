@@ -1,6 +1,7 @@
 // Integration & contract tests for Bài A2 K-means (docs/interface_contract.md §4.2).
 // Compiled with -fopenmp; seq and seq_simd objects are linked with isolated compiler flags.
-// Covers seq, seq_simd, init_forgy, omp_thread_local, and omp_fused_padded_simd.
+// Covers seq, seq_simd, init_forgy, omp_critical, omp_atomic, omp_thread_local, and
+// omp_fused_padded_simd.
 
 #include "common/bin_io.hpp"
 #include "kmeans/kmeans_variants.hpp"
@@ -911,6 +912,18 @@ int main() {
          1, ttss_kmeans::OmpScheduleKind::Static, 0},
         {"seq_simd", ttss_kmeans::run_kmeans_seq_simd, ttss_kmeans::KMeansVariant::SeqSimd,
          1, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_critical", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpCritical,
+         1, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_critical", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpCritical,
+         4, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_critical", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpCritical,
+         8, ttss_kmeans::OmpScheduleKind::Dynamic, 2},
+        {"omp_atomic", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpAtomic,
+         1, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_atomic", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpAtomic,
+         4, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_atomic", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpAtomic,
+         8, ttss_kmeans::OmpScheduleKind::Dynamic, 2},
         {"omp_thread_local", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpThreadLocal,
          1, ttss_kmeans::OmpScheduleKind::Static, 0},
         {"omp_thread_local", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpThreadLocal,
@@ -935,7 +948,7 @@ int main() {
     test_threads_exceed_n_and_high_dim_and_negative_coords();
     test_bin_slicing_integration();
 
-    // TODO(duong): Extend runners & add KMeansPP / --sse-log / critical / atomic tests when available.
+    // TODO(duong): Extend runners & add KMeansPP / --sse-log tests when available.
 
     if (g_failures > 0) {
         std::cerr << "[FAIL] test_kmeans finished with " << g_failures
