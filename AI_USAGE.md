@@ -184,5 +184,17 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Build và test trên Linux (g++, libgomp) trong môi trường của Claude; chưa chạy trên máy Windows chuẩn. Phát hiện `rel_error` của tổng tuần tự đạt `~1.3e-11` ở `N = 2e7` và `~4.3e-11` ở `N = 1e8`, vượt ngưỡng `1e-11` của hợp đồng; `dot_cli` chỉ in cảnh báo (xem mô tả PR).
 - Commit/issue liên quan: xem Pull Request của nhánh `a1-dot`.
 
+### QA4
+- Thời gian: 2026-12-08
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Cài đặt `T16`: `init_kmeanspp` tuần tự và song song bước cập nhật `min_dist_sq` (OpenMP, `default(none)`), tổng tiền tố 2 mức để rút mẫu có trọng số, và `init_centroids` nối vào mọi runner K-means.
+- Prompt hoặc tóm tắt prompt: Lên plan T16 theo Sheet và `docs/interface_contract.md` mục 5 bước 4; Quỳnh Anh bổ sung 4 yêu cầu (fallback `last_nonzero_b` và `B = min(threads, n)`; `parallel == false` không gọi `omp_*`; chỉ so `==` giữa các schedule và `threads = 1` với tuần tự; kiểm tra tham số trong `init_centroids` và thêm `-fsyntax-only` cho `seq_simd`) rồi triển khai theo TDD.
+- Kết quả: `src/kmeans/kmeans_init.cpp` (`init_kmeanspp`, `init_centroids`), `src/kmeans/kmeans_common.hpp` gọi `init_centroids`; test mới trong `tests/test_kmeans_base.cpp` và sửa đoạn KMeansPP trong `tests/test_kmeans.cpp` (trước đây khẳng định phải ném lỗi).
+- Phần đã sử dụng: Toàn bộ mã sau khi Quỳnh Anh rà soát.
+- Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát.)*
+- Kiểm chứng: `mingw32-make test` trên Windows MSYS2 UCRT64 (g++ 16.2) PASS toàn bộ (`test_common`, `test_dot`, `test_kmeans_base`, `test_kmeans`, kể cả bản `_debug`); biên dịch `-fsyntax-only` `kmeans_init.cpp` với cờ `seq`, `seq_simd`, `mpi` (không OpenMP) không cảnh báo. ASan/UBSan chạy trên CI Linux khi push.
+- Commit/issue liên quan: `12d10a9`, `659e54f`, `a509866` (nhánh `quynhanh`).
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
