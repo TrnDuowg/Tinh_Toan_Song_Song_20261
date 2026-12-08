@@ -246,6 +246,31 @@ void test_init_kmeanspp_parallel() {
                        "kpp par chunk=-1");
 }
 
+void test_init_centroids() {
+    using ttss_kmeans::init_centroids;
+    const bin_io::MatrixData m = make_matrix(4ULL, 2ULL, {0.0, 0.0, 1.0, 1.0, 9.0, 9.0, 10.0, 10.0});
+    ttss_kmeans::KMeansConfig cfg;
+    cfg.k = 2ULL;
+    cfg.seed = 11ULL;
+
+    CHECK(init_centroids(m, cfg) == ttss_kmeans::init_forgy(m.data.data(), 4ULL, 2ULL, 2ULL, 11ULL));
+    cfg.init_method = ttss_kmeans::InitMethod::KMeansPP;
+    CHECK(init_centroids(m, cfg) ==
+          ttss_kmeans::init_kmeanspp(m.data.data(), 4ULL, 2ULL, 2ULL, 11ULL, false, 1,
+                                     ttss_kmeans::OmpScheduleKind::Static, 0));
+
+    expect_invalid_arg([&]() { (void)init_centroids(make_matrix(0ULL, 2ULL, {}), cfg); }, "init_centroids n=0");
+    expect_invalid_arg([&]() { (void)init_centroids(make_matrix(4ULL, 0ULL, {}), cfg); }, "init_centroids d=0");
+    expect_invalid_arg([&]() { (void)init_centroids(make_matrix(4ULL, 2ULL, {1.0, 2.0}), cfg); },
+                       "init_centroids size != n*d");
+    ttss_kmeans::KMeansConfig bad_k = cfg;
+    bad_k.k = 0ULL;
+    expect_invalid_arg([&]() { (void)init_centroids(m, bad_k); }, "init_centroids k=0");
+    ttss_kmeans::KMeansConfig bad_init = cfg;
+    bad_init.init_method = static_cast<ttss_kmeans::InitMethod>(99);
+    expect_invalid_arg([&]() { (void)init_centroids(m, bad_init); }, "init_centroids unknown InitMethod");
+}
+
 template <typename RunnerFn>
 void verify_kmeans_runner_contract(RunnerFn runner,
                                    ttss_kmeans::KMeansVariant variant) {
@@ -462,10 +487,16 @@ void verify_kmeans_runner_contract(RunnerFn runner,
         };
         expect_invalid_arg([&]() { (void)runner(m, ok_cfg, &nan_c); }, "NaN in initial_centroids");
 
+        // KMeansPP without explicit centroids runs init_kmeanspp inside the runner.
         ttss_kmeans::KMeansConfig kpp_cfg = ok_cfg;
         kpp_cfg.init_method = ttss_kmeans::InitMethod::KMeansPP;
-        expect_invalid_arg([&]() { (void)runner(m, kpp_cfg, nullptr); },
-                           "KMeansPP without init_kmeanspp or explicit centroids");
+        const std::vector<double> kpp_c = ttss_kmeans::init_kmeanspp(
+            m.data.data(), m.n, m.d, kpp_cfg.k, kpp_cfg.seed, false, 1,
+            ttss_kmeans::OmpScheduleKind::Static, 0);
+        const auto res_auto = runner(m, kpp_cfg, nullptr);
+        const auto res_explicit = runner(m, kpp_cfg, &kpp_c);
+        CHECK(res_auto.final_sse == res_explicit.final_sse);
+        CHECK(res_auto.centroids == res_explicit.centroids);
     }
 }
 
@@ -518,6 +549,7 @@ int main() {
     test_init_forgy();
     test_init_kmeanspp_seq();
     test_init_kmeanspp_parallel();
+    test_init_centroids();
     verify_kmeans_runner_contract(ttss_kmeans::run_kmeans_seq,
                                   ttss_kmeans::KMeansVariant::Seq);
     verify_kmeans_runner_contract(ttss_kmeans::run_kmeans_seq_simd,

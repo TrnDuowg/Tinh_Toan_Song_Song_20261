@@ -285,4 +285,24 @@ std::vector<double> init_kmeanspp(const double* data,
     return centroids;
 }
 
+std::vector<double> init_centroids(const bin_io::MatrixData& matrix, const KMeansConfig& cfg) {
+    if (matrix.n == 0ULL || matrix.d == 0ULL) {
+        throw std::invalid_argument("init_centroids requires n >= 1 and d >= 1");
+    }
+    if (matrix.n > std::numeric_limits<std::uint64_t>::max() / matrix.d ||
+        matrix.data.size() != static_cast<std::size_t>(matrix.n * matrix.d)) {
+        throw std::invalid_argument("init_centroids: matrix data size does not match n * d");
+    }
+    validate_kmeans_config(cfg, matrix.n, matrix.d);
+
+    switch (cfg.init_method) {
+        case InitMethod::Forgy:
+            return init_forgy(matrix.data.data(), matrix.n, matrix.d, cfg.k, cfg.seed);
+        case InitMethod::KMeansPP:
+            return init_kmeanspp(matrix.data.data(), matrix.n, matrix.d, cfg.k, cfg.seed,
+                                 cfg.init_parallel, cfg.threads, cfg.schedule, cfg.chunk);
+    }
+    throw std::invalid_argument("init_centroids: unknown InitMethod");
+}
+
 } // namespace ttss_kmeans

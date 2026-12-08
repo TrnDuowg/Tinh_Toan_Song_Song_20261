@@ -611,7 +611,7 @@ void test_invalid_arguments() {
         expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m, cfg, &inf_c); }, "Inf init");
     }
 
-    // KMeansPP without explicit initial_centroids is rejected while init_kmeanspp is unlinked;
+    // KMeansPP without explicit initial_centroids runs init_kmeanspp (sequential and parallel);
     // explicit initial_centroids with InitMethod::KMeansPP must still work.
     for (ttss_kmeans::KMeansVariant omp_var :
          {ttss_kmeans::KMeansVariant::OmpThreadLocal,
@@ -621,8 +621,14 @@ void test_invalid_arguments() {
         kpp_cfg.init_method = ttss_kmeans::InitMethod::KMeansPP;
         kpp_cfg.k = 2ULL;
         kpp_cfg.threads = 2;
-        expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m, kpp_cfg, nullptr); },
-                           "omp KMeansPP without explicit centroids");
+        for (bool init_par : {false, true}) {
+            kpp_cfg.init_parallel = init_par;
+            const auto res_auto = ttss_kmeans::run_kmeans_omp(m, kpp_cfg, nullptr);
+            check_common_invariants(res_auto, 3ULL, 2ULL, 2ULL, true, true,
+                                    std::string(ttss_kmeans::to_string(omp_var)) +
+                                        " KMeansPP auto init_parallel=" + (init_par ? "1" : "0"));
+        }
+        kpp_cfg.init_parallel = false;
 
         const std::vector<double> explicit_c = {1.0, 2.0, 5.0, 6.0};
         const auto res_kpp = ttss_kmeans::run_kmeans_omp(m, kpp_cfg, &explicit_c);
