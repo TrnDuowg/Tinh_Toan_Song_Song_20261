@@ -10,6 +10,10 @@
 #include <unordered_set>
 #include <vector>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 namespace ttss_kmeans {
 
 std::vector<double> init_forgy(const double* data,
@@ -97,6 +101,38 @@ void update_and_block_sums_seq(const double* data,
     }
 }
 
+#ifdef _OPENMP
+// Parallel twin of update_and_block_sums_seq: blocks are fixed by block_sum.size(), not by the
+// team size, so the result depends only on (seed, threads) and matches seq when threads == 1.
+void update_and_block_sums_omp(const double* data,
+                               std::uint64_t n,
+                               std::uint64_t d,
+                               const double* newest,
+                               std::vector<double>& min_dist_sq,
+                               std::vector<double>& block_sum,
+                               int threads) {
+    double* md = min_dist_sq.data();
+    double* bs = block_sum.data();
+    std::uint64_t nblocks = block_sum.size();
+#pragma omp parallel default(none) shared(data, n, d, newest, md, bs, nblocks) num_threads(threads)
+    {
+#pragma omp for schedule(runtime)
+        for (std::uint64_t i = 0ULL; i < n; ++i) {
+            md[i] = std::min(md[i], sq_dist(data + static_cast<std::size_t>(i * d), newest, d));
+        }
+        const std::uint64_t tid = static_cast<std::uint64_t>(omp_get_thread_num());
+        const std::uint64_t team = static_cast<std::uint64_t>(omp_get_num_threads());
+        for (std::uint64_t b = tid; b < nblocks; b += team) {
+            double s = 0.0;
+            for (std::uint64_t i = block_lo(n, nblocks, b); i < block_lo(n, nblocks, b + 1ULL); ++i) {
+                s += md[i];
+            }
+            bs[b] = s;
+        }
+    }
+}
+#endif
+
 // Two-level prefix sum: level 1 picks the block, level 2 scans inside it. Strict '>' means a
 // zero-weight point (already chosen or identical to a centroid) is never picked here.
 std::uint64_t pick_weighted(std::uint64_t n,
@@ -183,12 +219,26 @@ std::vector<double> init_kmeanspp(const double* data,
     if (threads < 1 || chunk < 0) {
         throw std::invalid_argument("init_kmeanspp requires threads >= 1 and chunk >= 0");
     }
-    (void)schedule;
+    // parallel == false never touches OpenMP, even with threads > 1 (--init-omp 0).
+    const std::uint64_t nblocks =
+        parallel ? std::min<std::uint64_t>(static_cast<std::uint64_t>(threads), n) : 1ULL;
     if (parallel) {
+#ifdef _OPENMP
+        omp_set_dynamic(0);
+        omp_sched_t kind = omp_sched_static;
+        switch (schedule) {
+            case OmpScheduleKind::Static: kind = omp_sched_static; break;
+            case OmpScheduleKind::Dynamic: kind = omp_sched_dynamic; break;
+            case OmpScheduleKind::Guided: kind = omp_sched_guided; break;
+        }
+        omp_set_schedule(kind, chunk);
+#else
         throw std::invalid_argument("init_kmeanspp parallel requires an OpenMP build");
+#endif
+    } else {
+        (void)schedule;
     }
 
-    const std::uint64_t nblocks = 1ULL;
     std::vector<double> centroids(static_cast<std::size_t>(k * d));
     std::vector<double> min_dist_sq(static_cast<std::size_t>(n),
                                     std::numeric_limits<double>::infinity());
@@ -206,7 +256,13 @@ std::vector<double> init_kmeanspp(const double* data,
 
     for (std::uint64_t c = 1ULL; c < k; ++c) {
         const double* newest = centroids.data() + static_cast<std::size_t>((c - 1ULL) * d);
-        update_and_block_sums_seq(data, n, d, newest, min_dist_sq, block_sum);
+        if (parallel) {
+#ifdef _OPENMP
+            update_and_block_sums_omp(data, n, d, newest, min_dist_sq, block_sum, threads);
+#endif
+        } else {
+            update_and_block_sums_seq(data, n, d, newest, min_dist_sq, block_sum);
+        }
 
         double total = 0.0;
         for (double s : block_sum) {

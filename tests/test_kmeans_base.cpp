@@ -203,6 +203,49 @@ void test_init_kmeanspp_seq() {
     expect_invalid_arg([&]() { (void)kpp_seq(huge, 2ULL, 1ULL, 2ULL, 1ULL); }, "kpp overflow");
 }
 
+void test_init_kmeanspp_parallel() {
+    using ttss_kmeans::OmpScheduleKind;
+    using ttss_kmeans::init_kmeanspp;
+    const bin_io::MatrixData m = bin_io::load_matrix("data/sample/synthetic_uniform_n2000_d12_k4.bin");
+    const double* p = m.data.data();
+
+    for (std::uint64_t k : {4ULL, 32ULL}) {
+        for (std::uint64_t seed = 1; seed <= 5; ++seed) {
+            const std::string tag = "kpp par k=" + std::to_string(k) + " seed=" + std::to_string(seed);
+            const auto seq = init_kmeanspp(p, m.n, m.d, k, seed, false, 1, OmpScheduleKind::Static, 0);
+
+            // parallel_threads1_equals_seq
+            CHECK(init_kmeanspp(p, m.n, m.d, k, seed, true, 1, OmpScheduleKind::Static, 0) == seq);
+
+            for (int t : {2, 4, 7}) {
+                const auto st = init_kmeanspp(p, m.n, m.d, k, seed, true, t, OmpScheduleKind::Static, 0);
+                const auto dy = init_kmeanspp(p, m.n, m.d, k, seed, true, t, OmpScheduleKind::Dynamic, 3);
+                const auto gu = init_kmeanspp(p, m.n, m.d, k, seed, true, t, OmpScheduleKind::Guided, 0);
+                // parallel_schedules_agree + parallel_deterministic
+                CHECK(st == dy && st == gu);
+                CHECK(st == init_kmeanspp(p, m.n, m.d, k, seed, true, t, OmpScheduleKind::Static, 0));
+                // Invariants only vs seq: block sums round differently from one running sum.
+                const auto ids = match_rows(st, m.data, m.n, m.d, k, tag + " t=" + std::to_string(t));
+                CHECK(std::set<std::uint64_t>(ids.begin(), ids.end()).size() == k);
+            }
+        }
+    }
+
+    // threads_exceed_n: blocks are capped at n, so no empty block skews the draw.
+    const std::vector<double> three = {0.0, 0.0, 5.0, 5.0, -3.0, 7.0};
+    for (std::uint64_t seed = 1; seed <= 10; ++seed) {
+        const auto c = init_kmeanspp(three.data(), 3ULL, 2ULL, 3ULL, seed, true, 8,
+                                     OmpScheduleKind::Dynamic, 1);
+        const auto ids = match_rows(c, three, 3ULL, 2ULL, 3ULL, "kpp threads>n");
+        CHECK(std::set<std::uint64_t>(ids.begin(), ids.end()).size() == 3U);
+    }
+
+    expect_invalid_arg([&]() { (void)init_kmeanspp(p, m.n, m.d, 4ULL, 1ULL, true, 0, OmpScheduleKind::Static, 0); },
+                       "kpp par threads=0");
+    expect_invalid_arg([&]() { (void)init_kmeanspp(p, m.n, m.d, 4ULL, 1ULL, true, 2, OmpScheduleKind::Static, -1); },
+                       "kpp par chunk=-1");
+}
+
 template <typename RunnerFn>
 void verify_kmeans_runner_contract(RunnerFn runner,
                                    ttss_kmeans::KMeansVariant variant) {
@@ -474,6 +517,7 @@ void test_seq_vs_simd_on_pr7_samples() {
 int main() {
     test_init_forgy();
     test_init_kmeanspp_seq();
+    test_init_kmeanspp_parallel();
     verify_kmeans_runner_contract(ttss_kmeans::run_kmeans_seq,
                                   ttss_kmeans::KMeansVariant::Seq);
     verify_kmeans_runner_contract(ttss_kmeans::run_kmeans_seq_simd,
