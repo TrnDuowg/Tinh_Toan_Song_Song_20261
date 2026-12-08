@@ -208,5 +208,20 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: `mingw32-make test` trên Windows MSYS2 UCRT64 (g++ 16.2) PASS toàn bộ, kể cả bản `_debug`. Lần chạy đầu phát hiện kỳ vọng `changed_points` ở vòng 2 của test biên tính tay sai (thực tế `1`, không phải `2`); đã sửa test, mã không đổi.
 - Commit/issue liên quan: xem nhánh `quynhanh` (commit `feat(a2): add post-compute SSE history writer for --sse-log (T17)` và commit tài liệu đi kèm).
 
+### QA6
+- Thời gian: 2026-12-08
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Cài đặt `T20`: hai biến thể đối chứng tranh chấp `omp_critical` và `omp_atomic` (runner chung `run_kmeans_omp_shared<UseAtomic>` trong `src/kmeans/kmeans_omp.cpp`) và đưa chúng vào bộ test `tests/test_kmeans.cpp`.
+- Prompt hoặc tóm tắt prompt: Lên plan T20 theo Sheet, `docs/interface_contract.md` (mục 1, 4, 5, 8) và `docs/pcam_design.md` §2.2; Quỳnh Anh bổ sung: ghi chú kiến trúc inline, chỉ chạy `mingw32-make test` trên Windows (ASan qua CI Linux), rà đủ mọi danh sách biến thể trong test, chạy thí nghiệm xóa `atomic` để chứng minh test bắt lỗi.
+- Kết quả: Pha 1 gán cụm song song; Pha 2 mọi luồng cộng thẳng vào một mảng chung `sums[K*D]`, `counts[K]` (`critical` khóa cả điểm, `atomic` khóa từng phần tử), tâm mới qua `detail::finalize_centroids_from_buffers`, SSE trên `c_new`. Ba quyết định thiết kế:
+  1. `omp_critical` khóa cả cập nhật một điểm bằng `critical(ttss_kmeans_update)`: tuần tự hóa pha Update có chủ đích, làm đối chứng xấu nhất cho E06/E07 theo PCAM §2.2.
+  2. `sums`/`counts` không padding `alignas(64)`: giữ nguyên tranh chấp cache line — chính là hiện tượng E06/E07 cần đo so với `thread_local`/`fused_padded_simd`.
+  3. Tạm chép Pha 1 và vòng SSE từ `omp_thread_local` thay vì tách helper chung, để không sửa runner đã test của Dương trong lúc T18/T22 đang làm; sẽ gộp helper sau T22.
+- Phần đã sử dụng: Toàn bộ mã sau khi Quỳnh Anh rà soát.
+- Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát.)*
+- Kiểm chứng: `mingw32-make test` trên Windows MSYS2 UCRT64 (g++ 16.2) PASS toàn bộ, kể cả bản `_debug`. Hai biến thể được thêm vào 6 cấu hình `verify_runner_contract` (p = 1, 4, 8) và 10 danh sách biến thể trong `tests/test_kmeans.cpp`; `p = 1` khớp `seq` (`labels ==`, SSE sai số `1e-11`), `p > 1` sai số SSE `< 1e-6`. Test mới `test_shared_accum_contention` (`x_i = i`, `N = 20000`, 8 luồng, `K = 1` và `K = 2` lệch) so tâm bằng đúng trung bình. Thí nghiệm: tạm xóa `#pragma omp atomic update` trước `counts[cid]` → 3/3 lần chạy test FAIL (6 assert của `test_shared_accum_contention` cùng các test so sánh với `seq`), khôi phục lại thì PASS; bản bị xóa không được commit. ASan/UBSan chạy trên CI Linux khi push.
+- Commit/issue liên quan: `2d135a6`, `5cc602a` (nhánh `quynhanh`).
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
