@@ -1,6 +1,7 @@
 #include "common/bin_io.hpp"
 #include "kmeans/kmeans_variants.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -110,6 +111,96 @@ void test_init_forgy() {
     expect_invalid_arg([&]() { (void)ttss_kmeans::init_forgy(data.data(), N, 0ULL, 1ULL, 1ULL); }, "forgy d=0");
     expect_invalid_arg([&]() { (void)ttss_kmeans::init_forgy(data.data(), N, D, 0ULL, 1ULL); }, "forgy k=0");
     expect_invalid_arg([&]() { (void)ttss_kmeans::init_forgy(data.data(), N, D, N + 1ULL, 1ULL); }, "forgy k>n");
+}
+
+// Every row of c (k x d) is finite and an exact copy of some data row; returns the matched row ids
+// (first match), so callers on duplicate-free data can also check pairwise distinctness.
+std::vector<std::uint64_t> match_rows(const std::vector<double>& c,
+                                      const std::vector<double>& data,
+                                      std::uint64_t n,
+                                      std::uint64_t d,
+                                      std::uint64_t k,
+                                      const std::string& tag) {
+    std::vector<std::uint64_t> ids;
+    if (c.size() != static_cast<std::size_t>(k * d)) {
+        fail_msg("c.size() == k * d", __LINE__, tag);
+        return ids;
+    }
+    for (std::uint64_t r = 0; r < k; ++r) {
+        const double* row = c.data() + static_cast<std::size_t>(r * d);
+        bool found = false;
+        for (std::uint64_t i = 0; i < n && !found; ++i) {
+            const double* src = data.data() + static_cast<std::size_t>(i * d);
+            if (std::equal(row, row + d, src) && std::isfinite(row[0])) {
+                ids.push_back(i);
+                found = true;
+            }
+        }
+        if (!found) {
+            fail_msg("centroid row copied from data", __LINE__, tag);
+        }
+    }
+    return ids;
+}
+
+std::vector<double> kpp_seq(const std::vector<double>& data,
+                            std::uint64_t n,
+                            std::uint64_t d,
+                            std::uint64_t k,
+                            std::uint64_t seed) {
+    return ttss_kmeans::init_kmeanspp(data.data(), n, d, k, seed, false, 1,
+                                      ttss_kmeans::OmpScheduleKind::Static, 0);
+}
+
+void test_init_kmeanspp_seq() {
+    const std::vector<double> two_groups = {
+        0.0, 0.0,   0.0, 1.0,   1.0, 0.0,
+        100.0, 100.0,   100.0, 101.0,   101.0, 100.0
+    };
+
+    // two_groups: K-means++ must seed one centroid in each far-apart group.
+    for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+        const std::string tag = "kpp two_groups seed=" + std::to_string(seed);
+        const auto c = kpp_seq(two_groups, 6ULL, 2ULL, 2ULL, seed);
+        const auto ids = match_rows(c, two_groups, 6ULL, 2ULL, 2ULL, tag);
+        if (c.size() == 4U) {
+            CHECK(std::min(c[0], c[2]) < 50.0);
+            CHECK(std::max(c[0], c[2]) > 50.0);
+        }
+        CHECK(ids.size() == 2U && ids[0] != ids[1]);
+    }
+
+    // deterministic for a fixed seed
+    CHECK(kpp_seq(two_groups, 6ULL, 2ULL, 2ULL, 7ULL) == kpp_seq(two_groups, 6ULL, 2ULL, 2ULL, 7ULL));
+
+    // k1
+    const auto k1 = kpp_seq(two_groups, 6ULL, 2ULL, 1ULL, 3ULL);
+    CHECK(match_rows(k1, two_groups, 6ULL, 2ULL, 1ULL, "kpp k1").size() == 1U);
+
+    // test_kmeanspp_duplicates_k_equals_n: picking a duplicate index would change the multiset.
+    const std::vector<double> dup = {2.0, 2.0, 2.0, 9.0, 9.0, 9.0};
+    for (std::uint64_t seed = 1; seed <= 50; ++seed) {
+        auto c = kpp_seq(dup, 6ULL, 1ULL, 6ULL, seed);
+        std::sort(c.begin(), c.end());
+        CHECK(c == dup);
+    }
+    const std::vector<double> same(8U, 3.0);
+    const auto c_same = kpp_seq(same, 4ULL, 2ULL, 4ULL, 5ULL);
+    CHECK(c_same == same);
+
+    // invalid
+    const double* p = two_groups.data();
+    using ttss_kmeans::init_kmeanspp;
+    const auto st = ttss_kmeans::OmpScheduleKind::Static;
+    expect_invalid_arg([&]() { (void)init_kmeanspp(nullptr, 6ULL, 2ULL, 2ULL, 1ULL, false, 1, st, 0); }, "kpp nullptr");
+    expect_invalid_arg([&]() { (void)init_kmeanspp(p, 0ULL, 2ULL, 1ULL, 1ULL, false, 1, st, 0); }, "kpp n=0");
+    expect_invalid_arg([&]() { (void)init_kmeanspp(p, 6ULL, 0ULL, 1ULL, 1ULL, false, 1, st, 0); }, "kpp d=0");
+    expect_invalid_arg([&]() { (void)init_kmeanspp(p, 6ULL, 2ULL, 0ULL, 1ULL, false, 1, st, 0); }, "kpp k=0");
+    expect_invalid_arg([&]() { (void)init_kmeanspp(p, 6ULL, 2ULL, 7ULL, 1ULL, false, 1, st, 0); }, "kpp k>n");
+
+    // overflow: squared distance 1e400 is +inf in double
+    const std::vector<double> huge = {0.0, 1e200};
+    expect_invalid_arg([&]() { (void)kpp_seq(huge, 2ULL, 1ULL, 2ULL, 1ULL); }, "kpp overflow");
 }
 
 template <typename RunnerFn>
@@ -382,6 +473,7 @@ void test_seq_vs_simd_on_pr7_samples() {
 
 int main() {
     test_init_forgy();
+    test_init_kmeanspp_seq();
     verify_kmeans_runner_contract(ttss_kmeans::run_kmeans_seq,
                                   ttss_kmeans::KMeansVariant::Seq);
     verify_kmeans_runner_contract(ttss_kmeans::run_kmeans_seq_simd,
