@@ -490,11 +490,19 @@ class RunBenchmarksUnitTest(unittest.TestCase):
         _, b_mpi, p_mpi = rb.build_child_env("mpi", "pin", clean_base)
         self.assertEqual((b_mpi, p_mpi), ("mpi", "mpi"))
 
-        with mock.patch.object(rb.sys, "platform", "win32"), mock.patch.object(Path, "is_dir", return_value=True):
-            env = rb.ensure_runtime_env({"PATH": os.pathsep.join(["C:\\Windows", str(rb.MSYS2_UCRT64_BIN)])})
-            parts = env["PATH"].split(os.pathsep)
-            self.assertEqual(parts[0], str(rb.MSYS2_UCRT64_BIN))
-            self.assertEqual(parts.count(str(rb.MSYS2_UCRT64_BIN)), 1)
+        with mock.patch.object(rb.sys, "platform", "win32"), \
+             mock.patch.object(rb.os, "pathsep", ";"), \
+             mock.patch.object(rb.os.path, "normcase", str.lower), \
+             mock.patch.object(Path, "is_dir", return_value=True):
+            msys_str = str(rb.MSYS2_UCRT64_BIN)
+            env = rb.ensure_runtime_env({"PATH": ";".join([r"C:\Windows", msys_str])})
+            parts = env["PATH"].split(";")
+            self.assertEqual(parts[0], msys_str)
+            self.assertEqual(parts.count(msys_str), 1)
+
+        with mock.patch.object(rb.sys, "platform", "linux"):
+            env_linux = rb.ensure_runtime_env({"PATH": "/usr/bin:/bin"})
+            self.assertEqual(env_linux["PATH"], "/usr/bin:/bin")
 
     def test_build_experiments_cli_commands_and_prerequisites(self) -> None:
         smoke = rb.build_experiments(["smoke_n100k"], p_opt=8, threads_list=[1, 2, 4, 8, 12])

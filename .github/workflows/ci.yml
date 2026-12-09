@@ -100,4 +100,6 @@ jobs:
       - name: Run CLI E2E and benchmark harness tests
         env:
           OMP_WAIT_POLICY: PASSIVE
+          ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: python3 tests/test_kmeans_cli_and_bench.py
