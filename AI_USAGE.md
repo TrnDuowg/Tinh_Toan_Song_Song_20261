@@ -18,133 +18,145 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Thời gian: 2026-20-11 – 2026-12-04
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind) + Phản biện chéo từ mô hình ngoài
-- Mục đích: Thiết kế quy trình PCAM định hướng, lập kế hoạch thực nghiệm OFAT, phản biện cấu trúc dự án/Makefile/Git và dựng khung thư mục ban đầu (`T01`).
-- Prompt hoặc tóm tắt prompt: Thảo luận phương án thiết kế PCAM cho bài A1 (tích vô hướng) và A2 Chủ đề 6 (K-means song song); phản biện tính hợp lệ của bảng theo dõi tiến độ, cấu trúc thư mục, cờ biên dịch và quy trình nhánh Git; dựng bộ tệp khung ban đầu.
-- Kết quả: Chốt kế hoạch thực nghiệm OFAT, bảng theo dõi Google Sheet 1 tab, và khung thư mục ban đầu (`.gitignore`, `.gitattributes`, `README.md`, `THIRD_PARTY_NOTICES.md`, `AI_USAGE.md`, `CONTRIBUTIONS.md`, `requirements.txt`).
-- Phần đã sử dụng: Cấu trúc thư mục và các tệp cấu hình/tài liệu khung ban đầu của `T01`.
-- Chỉnh sửa của nhóm: Điều chỉnh lịch thực tế từ 02/12 đến 25/12, đổi tiêu đề sang bài tập lớn, tách nhánh `duong` và `quynhanh` làm việc qua Merge Commit, tiếp tục thảo luận chốt bộ dữ liệu cho A2 trước khi viết `T02`.
-- Kiểm chứng: Rà soát thủ công cây thư mục, kiểm tra các mẫu loại trừ trong `.gitignore` (chặn dữ liệu lớn, `kaggle.json`, `.env*`, PDF tham khảo ở thư mục gốc nhưng giữ `data/sample/*.bin`).
+- Mục đích: Thiết kế PCAM, lập kế hoạch OFAT và dựng khung repo ban đầu (`T01`).
+- Prompt hoặc tóm tắt prompt: Chốt PCAM cho A1/A2 (K-means), phản biện cấu trúc repo/Makefile/Git và tạo bộ tệp khung.
+- Kết quả: Chốt kế hoạch OFAT, Sheet 1 tab và 7 tệp khung (`.gitignore`, `.gitattributes`, `README.md`, `THIRD_PARTY_NOTICES.md`, `AI_USAGE.md`, `CONTRIBUTIONS.md`, `requirements.txt`).
+- Phần đã sử dụng: Cấu trúc thư mục và bộ tệp cấu hình/tài liệu khung của `T01`.
+- Chỉnh sửa của nhóm: Đổi lịch 02/12–25/12, tách nhánh `duong`/`quynhanh` qua Merge Commit, chốt dữ liệu A2 trước `T02`.
+- Kiểm chứng: Rà cây thư mục và mẫu `.gitignore` (chặn dữ liệu lớn, `kaggle.json`, `.env*`, PDF; giữ `data/sample/*.bin`).
 - Commit/issue liên quan: `025cf37`
 
 ### D2
 - Thời gian: 2026-12-06
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Chuẩn hóa quy trình commit, quy chuẩn biên dịch C++17/OpenMP và mẫu mô tả Pull Request trên GitHub.
-- Prompt hoặc tóm tắt prompt: Tạo tệp `CONTRIBUTING.md` và mẫu mô tả Pull Request phù hợp với dự án C++17 + OpenMP (loại bỏ các quy tắc nội bộ không cần thiết), cập nhật lại phân công cùng viết Báo cáo và làm Slide cho cả hai thành viên.
-- Kết quả: Tạo `CONTRIBUTING.md`, `.github/pull_request_template.md`, và cập nhật `CONTRIBUTIONS.md`, `AI_USAGE.md`.
-- Phần đã sử dụng: Toàn bộ mẫu `CONTRIBUTING.md` và `.github/pull_request_template.md` sau khi đối chiếu với yêu cầu B.1/B.2.
-- Chỉnh sửa của nhóm: Bỏ các thuật ngữ nội bộ khỏi quy chuẩn nhóm, giữ phần làm Báo cáo và Slide là công việc chung của cả Dương và Quỳnh Anh.
-- Kiểm chứng: Kiểm tra lại `git status`, xác nhận nội dung checklist khớp với cấu trúc C++17/OpenMP (`default(none)`, không `-ffast-math`, `make test`, `make asan`).
-- Commit/issue liên quan: `e92dca7` (và PR/commit cập nhật `AI_USAGE.md`, `CONTRIBUTIONS.md`)
+- Mục đích: Chuẩn hóa quy trình commit, biên dịch C++17/OpenMP và mẫu Pull Request.
+- Prompt hoặc tóm tắt prompt: Tạo `CONTRIBUTING.md` và mẫu PR cho C++17/OpenMP, cập nhật phân công cùng viết Báo cáo/Slide.
+- Kết quả: Tạo `CONTRIBUTING.md`, `.github/pull_request_template.md`; cập nhật `CONTRIBUTIONS.md`, `AI_USAGE.md`.
+- Phần đã sử dụng: Toàn bộ `CONTRIBUTING.md` và `.github/pull_request_template.md` khớp mục B.1/B.2.
+- Chỉnh sửa của nhóm: Bỏ thuật ngữ nội bộ không cần thiết, giữ Báo cáo và Slide là việc chung của cả hai.
+- Kiểm chứng: Kiểm tra `git status`, khớp checklist C++17/OpenMP (`default(none)`, không `-ffast-math`, `make test`, `make asan`).
+- Commit/issue liên quan: `e92dca7`
 
 ### D3
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Đồng bộ môi trường Windows 11 MSYS2 UCRT64, chặn thư mục `tai_lieu_tham_khao/` khỏi Git và soạn thảo hợp đồng giao diện hệ thống `docs/interface_contract.md` (`T02`).
-- Prompt hoặc tóm tắt prompt: Cập nhật cấu hình máy chuẩn, thêm `tai_lieu_tham_khao/` vào `.gitignore`, sửa chú thích `.gitattributes`, rồi thiết kế và phản biện chéo `docs/interface_contract.md` (header `.bin` 24 byte, `DotConfig/Result`, `KMeansConfig/Result`, CLI, lược đồ JSON/CSV và bảng ánh xạ `E01–E15`).
-- Kết quả: Hoàn thiện `docs/interface_contract.md`, cập nhật `.gitignore` và `.gitattributes`.
-- Phần đã sử dụng: Bố cục đặc tả `docs/interface_contract.md` và các quy tắc chặn/chuẩn hóa dòng cuối trong `.gitignore`, `.gitattributes`.
-- Chỉnh sửa của nhóm: Rà soát phản biện chéo bổ sung 20 điểm kiểm soát biên (lọc `!std::isfinite`, cắt lát `limit_n/limit_d`, `ddof=0` cho Z-score, phân tách `t_assign/t_update` 2 pha cho `critical/atomic`, đánh giá SSE trên `c_new`, quy ước `TIMEOUT` 120s cho `E07` và chống trùng tệp SSE).
-- Kiểm chứng: Biên dịch kiểm tra cú pháp các `struct` và `static_assert` trong hợp đồng (`BinHeader == 24` byte, `DotConfig/Result`, `KMeansConfig/Result`) bằng `g++ -std=c++17 -O3 -Wall -Wextra -Werror -fsyntax-only` đạt `exit code 0`; kiểm tra `git status` xác nhận `tai_lieu_tham_khao/` bị bỏ qua.
-- Commit/issue liên quan: `5b61941`, `b7f0e9c`, `394c383` và PR/commit gộp `docs/interface_contract.md` (`T02`)
+- Mục đích: Đồng bộ Windows 11 MSYS2 UCRT64, chặn `tai_lieu_tham_khao/` và soạn `docs/interface_contract.md` (`T02`).
+- Prompt hoặc tóm tắt prompt: Cập nhật `.gitignore`/`.gitattributes` và thiết kế phản biện chéo `docs/interface_contract.md` (`E01–E15`).
+- Kết quả: Hoàn thiện `docs/interface_contract.md` (`BinHeader` 24B, `Dot/KMeansConfig/Result`, CLI, JSON/CSV, `E01–E15`), cập nhật `.gitignore`/`.gitattributes`.
+- Phần đã sử dụng: Đặc tả `docs/interface_contract.md` và quy tắc chặn/LF trong `.gitignore`, `.gitattributes`.
+- Chỉnh sửa của nhóm: Thêm 20 điểm kiểm soát biên (`!std::isfinite`, `limit_n/d`, `ddof=0`, `t_assign/t_update`, SSE trên `c_new`, `TIMEOUT` 120s cho `E07`).
+- Kiểm chứng: `g++ -std=c++17 -O3 -Wall -Wextra -Werror -fsyntax-only` đạt `exit code 0`; `git status` xác nhận bỏ qua `tai_lieu_tham_khao/`.
+- Commit/issue liên quan: `5b61941`, `b7f0e9c`, `394c383` (`T02`)
 
 ### D4
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Mở rộng hợp đồng giao diện (`docs/interface_contract.md`) và bảng theo dõi/mục lục Google Sheet cho gói đối chiếu MPI tinh gọn (`dot_mpi`, `kmeans_mpi`), đồng thời cài đặt và kiểm chứng biên dịch/chạy thử MS-MPI trên Windows 11 (MSYS2 UCRT64).
-- Prompt hoặc tóm tắt prompt: Bổ sung đặc tả gói MPI tinh gọn đối chiếu OpenMP vs MPI cho Bài A1 (`dot_mpi` dùng `MPI_Reduce`) và Bài A2 (`kmeans_mpi` dùng `MPI_Bcast` + `MPI_Allreduce` đo tách `t_comm_ms`) tại cấu hình neo `N=1e6, D=12, K=32` và mốc `K=128`.
-- Kết quả: Cập nhật `docs/interface_contract.md` (target `mpi`/`test_mpi`, `DotVariant::Mpi`, `KMeansVariant::Mpi`, `t_comm_ms`, tổng Peak RSS của `p` tiến trình, ánh xạ `E17`/`E18`), đồng bộ Google Sheet (`T38–T40`, `E17–E18`, mục `4.6`).
-- Phần đã sử dụng: Đặc tả mở rộng giao diện MPI và lược đồ JSON/CSV cập nhật trong `docs/interface_contract.md`.
-- Chỉnh sửa của nhóm: Giới hạn gói MPI đúng 2 thí nghiệm đối chiếu trọng tâm (`E17`, `E18`), tách target biên dịch `mpi` không liên kết `-fopenmp`, giữ nguyên hạn nộp `21/12/2026` và tỷ lệ phân công.
-- Kiểm chứng: Kiểm tra cú pháp cấu trúc dữ liệu hợp đồng bằng `g++ -std=c++17 -O3 -Wall -Wextra -Werror -fsyntax-only` (`exit code 0`); biên dịch và chạy thử các hàm tập thể MS-MPI (`MPI_Bcast`, `MPI_Scatterv`, `MPI_Allreduce` với `MPI_UINT64_T`, `MPI_Reduce`) bằng `mpiexec.exe -n 4` đạt `exit code 0`.
+- Mục đích: Mở rộng hợp đồng/Sheet cho gói MPI tinh gọn (`dot_mpi`, `kmeans_mpi`) và kiểm chứng MS-MPI trên Windows 11.
+- Prompt hoặc tóm tắt prompt: Thêm đặc tả MPI (`E17`, `E18`) cho A1 (`MPI_Reduce`) và A2 (`MPI_Bcast` + `MPI_Allreduce`, đo `t_comm_ms`) tại `N=1e6, D=12, K=32/128`.
+- Kết quả: Cập nhật `docs/interface_contract.md` (`mpi`/`test_mpi`, `t_comm_ms`, tổng Peak RSS, `E17`/`E18`) và Sheet (`T38–T40`, `E17–E18`, mục `4.6`).
+- Phần đã sử dụng: Đặc tả mở rộng MPI và lược đồ JSON/CSV cập nhật trong `docs/interface_contract.md`.
+- Chỉnh sửa của nhóm: Giới hạn gói MPI còn `E17–E18`, tách target `mpi` không gắn `-fopenmp`, giữ hạn `21/12/2026` và tỷ lệ `50/50`.
+- Kiểm chứng: `g++ -fsyntax-only` đạt `exit code 0`; `mpiexec.exe -n 4` chạy thử `MPI_Bcast`/`Scatterv`/`Allreduce`/`Reduce` đạt `exit code 0`.
 - Commit/issue liên quan: `ebeb1bb` (`218af1b` trên `main`)
 
 ### D5
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Đồng bộ hoàn toàn `CONTRIBUTIONS.md`, `README.md` và rubric `R09`/`R12` trên Google Sheet với `docs/interface_contract.md` và bảng WBS/OFAT sau khi đối chiếu chéo toàn repo.
-- Prompt hoặc tóm tắt prompt: Khớp phân công `omp_fused_padded_simd` (`T21`) & OFAT A2 cho Dương, A1 + dữ liệu + `plot_results.py` cho Quỳnh Anh; thống nhất `scripts/run_benchmarks.py`, cập nhật hạn `21/12/2026`, giữ tỷ lệ dự kiến `50% / 50%` trong `CONTRIBUTIONS.md`, bổ sung máy A1 (`i7-13620H`) và nhánh MPI trong `README.md`.
-- Kết quả: Cập nhật `CONTRIBUTIONS.md`, `README.md` và `R09`/`R12` trên `KeHoach_TheoDoi`.
-- Phần đã sử dụng: Nội dung đồng bộ các đầu mục phân công, cấu hình 2 máy chuẩn và đường dẫn script `scripts/run_benchmarks.py`.
-- Chỉnh sửa của nhóm: Giữ nguyên tỷ lệ `50% / 50%` ở `CONTRIBUTIONS.md`, cập nhật chính xác GitHub ID `hoquynhanh060705-netizen`, và loại bỏ hoàn toàn dấu vết cũ (`run_benchmarks.sh`, `24/12/2026`).
-- Kiểm chứng: Quét đối chiếu chuỗi cũ trên toàn repo (`CONTRIBUTIONS.md`, `README.md`, `docs/`, `.github/`) không còn `run_benchmarks.sh`, `24/12`, `[Cập nhật GitHub ID]`; kiểm tra Google Sheet không còn `run_benchmarks.sh`.
+- Mục đích: Đồng bộ `CONTRIBUTIONS.md`, `README.md` và rubric `R09`/`R12` trên Sheet với `docs/interface_contract.md` và WBS/OFAT.
+- Prompt hoặc tóm tắt prompt: Khớp phân công `T21`/OFAT A2 (Dương) và A1/data/`plot_results.py` (Quỳnh Anh), thống nhất `scripts/run_benchmarks.py` và hạn `21/12/2026`.
+- Kết quả: Cập nhật `CONTRIBUTIONS.md`, `README.md` (máy `i7-13620H`, nhánh MPI) và `R09`/`R12` trên `KeHoach_TheoDoi`.
+- Phần đã sử dụng: Nội dung đồng bộ phân công, cấu hình 2 máy chuẩn và đường dẫn `scripts/run_benchmarks.py`.
+- Chỉnh sửa của nhóm: Giữ tỷ lệ `50% / 50%`, điền GitHub ID `hoquynhanh060705-netizen`, xóa sạch dấu vết `run_benchmarks.sh` và `24/12/2026`.
+- Kiểm chứng: Quét toàn repo (`CONTRIBUTIONS.md`, `README.md`, `docs/`, `.github/`) và Google Sheet không còn `run_benchmarks.sh` hay `24/12`.
 - Commit/issue liên quan: `d1b9f5c` (`8fef531` trên `main`)
 
 ### D6
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Xử lý xung đột khi ghép nhánh `origin/quynhanh` (`1057940`, `857fc84`) vào `main`, tách cấu trúc `AI_USAGE.md` thành hai vùng riêng (`D*` cho Dương, `QA*` cho Quỳnh Anh) và cập nhật quy ước trong `docs/contributing_guide.md` cùng mẫu PR.
-- Prompt hoặc tóm tắt prompt: Tách riêng nhật ký AI thành `D1..` và `QA1..` để tránh trùng số thứ tự giữa hai nhánh song song; ghép mục `8.1` cấu hình máy chuẩn từ `origin/quynhanh` vào `docs/interface_contract.md` và đồng bộ mã trên Google Sheet.
-- Kết quả: Hoàn tất merge nhánh `origin/quynhanh` vào `main`, chuẩn hóa `AI_USAGE.md`, cập nhật `docs/interface_contract.md` (§8.1), `docs/contributing_guide.md` và `.github/pull_request_template.md`.
-- Phần đã sử dụng: Cấu trúc phân tách `Phần A (D*)` / `Phần B (QA*)` và ghép nội dung §8.1 từ nhánh `quynhanh`.
-- Chỉnh sửa của nhóm: Giữ nguyên toàn bộ nội dung gốc các mục của hai thành viên, chỉ chuyển mã định danh sang `D1..D6` / `QA1` và bổ sung thông tin MS-MPI vào bảng `8.1`.
-- Kiểm chứng: Kiểm tra không còn dấu vết xung đột Git (`<<<<<<<`, `=======`, `>>>>>>>`) trên toàn bộ tệp đã merge; đọc kiểm Google Sheet (`B20 = 0`, đủ log B.1/B.2).
-- Commit/issue liên quan: Merge Commit nhánh `origin/quynhanh` vào `main` (`T08`)
+- Mục đích: Gộp nhánh `origin/quynhanh` vào `main`, tách `AI_USAGE.md` thành Phần A (`D*`) / Phần B (`QA*`) và đồng bộ quy ước.
+- Prompt hoặc tóm tắt prompt: Xử lý xung đột merge (`1057940`, `857fc84`), tách mã `D*`/`QA*` tránh trùng số và ghép mục `§8.1` cấu hình máy chuẩn.
+- Kết quả: Merge xong `origin/quynhanh` vào `main`; cập nhật `AI_USAGE.md`, `docs/interface_contract.md` (`§8.1`), `docs/contributing_guide.md` và mẫu PR.
+- Phần đã sử dụng: Cấu trúc tách `D*`/`QA*` và nội dung `§8.1` từ nhánh `quynhanh`.
+- Chỉnh sửa của nhóm: Giữ nguyên nội dung gốc các mục, chỉ đổi mã sang `D1..D6` / `QA1` và bổ sung MS-MPI vào `§8.1`.
+- Kiểm chứng: Xác nhận không còn conflict marker Git (`<<<<<<<`, `=======`, `>>>>>>>`) và đọc kiểm Sheet (`B20 = 0`, đủ log B.1/B.2).
+- Commit/issue liên quan: Merge `origin/quynhanh` vào `main` (`T08`)
 
 ### D7
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Triển khai `Makefile` và thư viện dùng chung `src/common/` (`bin_io.hpp`, `timer.hpp`, `memory.hpp`, `cli.hpp`) kèm bộ kiểm thử đơn vị và hợp đồng cho `T03`.
-- Prompt hoặc tóm tắt prompt: Hiện thực hóa `T03` đúng đặc tả `docs/interface_contract.md` (§1–§5) và `docs/contributing_guide.md`: tách 6 target biên dịch (`seq`, `seq_simd`, `omp`, `mpi`, `debug`, `asan`) + `test` / `test_mpi`, kiểm tra 24-byte `BinHeader`, cắt lát `limit_n/limit_d` + lọc `NaN`/`Inf`, bộ đếm `steady_clock`, `Peak RSS` (`GetProcessMemoryInfo` / `VmHWM`), bộ phân tích CLI chuẩn exit code `0/1/2/3`, sau đó review 5 trục và vá 2 lỗi nhỏ trong `cli.hpp`.
-- Kết quả: Tạo `Makefile`, `src/common/{bin_io,timer,memory,cli}.hpp`, `tests/test_common.cpp` và `tests/test_common_mpi.cpp` đều ở định dạng LF (`CR = 0`).
-- Phần đã sử dụng: Khung `Makefile` đa target Windows/Linux, mã cài đặt `src/common/` và bộ test tương ứng.
-- Chỉnh sửa của nhóm: Bổ sung kiểm tra `errno == ERANGE` (bắt underflow `--tol 1e-400` theo chuẩn Red->Green TDD), reset `opts.schedule = OmpScheduleKind::Static` ở nhánh `BuildTarget::Mpi` trong `cli.hpp`, và thêm ca kiểm thử tương ứng trong `tests/test_common.cpp` và `tests/test_common_mpi.cpp`.
-- Kiểm chứng: Chạy trực tiếp trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`) qua sạch `mingw32-make seq seq_simd omp mpi debug`, `mingw32-make test` (`[PASS]` trên `seq`, `seq_simd`, `omp`, `debug`), `mingw32-make test_mpi` (`[PASS]` ở `ranks=2` và `ranks=4`), và `mingw32-make -n asan`.
-- Commit/issue liên quan: Commit & merge `T03` trên nhánh `duong` vào `main`
+- Mục đích: Triển khai `Makefile` và thư viện `src/common/` (`bin_io`, `timer`, `memory`, `cli`) kèm unit test cho `T03`.
+- Prompt hoặc tóm tắt prompt: Hiện thực hóa 6 target biên dịch, kiểm tra `BinHeader` 24B, lọc `NaN`/`Inf`, `steady_clock`, `Peak RSS` và CLI exit code `0/1/2/3`.
+- Kết quả: Tạo `Makefile`, `src/common/{bin_io,timer,memory,cli}.hpp`, `tests/test_common.cpp` và `tests/test_common_mpi.cpp` (`LF`, `CR = 0`).
+- Phần đã sử dụng: Khung `Makefile` đa nền tảng, bộ header `src/common/` và hai bộ kiểm thử `T03`.
+- Chỉnh sửa của nhóm: Bổ sung `errno == ERANGE` bắt underflow `--tol 1e-400`, reset `schedule` ở nhánh `Mpi` trong `cli.hpp` và thêm test tương ứng.
+- Kiểm chứng: Trên Win11 MSYS2: `mingw32-make seq seq_simd omp mpi debug`, `test` (4 target), `test_mpi` (`ranks=2, 4`) đều PASS; `mingw32-make -n asan` exit `0`.
+- Commit/issue liên quan: Nhánh `duong` merge vào `main` (`T03`)
 
 ### D8
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Hoàn thiện thiết kế PCAM trọng tâm Bài A2 (`docs/pcam_design.md`, `T07`) và triển khai phần lõi tuần tự + vector hóa + khởi tạo Forgy của A2 (`T15`).
-- Prompt hoặc tóm tắt prompt: Lập `docs/pcam_design.md` đủ 4 pha P-C-A-M (chú trọng nguyên lý song song hóa, tranh chấp `atomic`/`critical`/thread-local, phạm vi biến dùng chung/riêng và tiêu chí dừng K-means) theo định hướng làm A2 trước cho buổi thuyết trình 21/12; triển khai `src/kmeans/` (`kmeans_types.hpp`, `kmeans_variants.hpp`, `kmeans_common.hpp`, `kmeans_init.cpp`, `kmeans_seq.cpp`, `kmeans_seq_simd.cpp`), mở rộng `Makefile` thêm `test_kmeans_base` và viết `tests/test_kmeans_base.cpp`, rồi rà soát 5 trục và vá các điểm kiểm thử theo TDD.
-- Kết quả: Tạo `docs/pcam_design.md` (`124` dòng LF), 6 tệp nguồn `src/kmeans/` (`kmeans_types.hpp`, `kmeans_variants.hpp`, `kmeans_common.hpp`, `kmeans_init.cpp`, `kmeans_seq.cpp`, `kmeans_seq_simd.cpp`), `tests/test_kmeans_base.cpp` và cập nhật `Makefile` (toàn bộ LF, `CR = 0`).
-- Phần đã sử dụng: Tài liệu PCAM A2 (`docs/pcam_design.md`), kiến trúc dữ liệu & hợp đồng biến thể A2 (`kmeans_types.hpp`, `kmeans_variants.hpp`), thuật toán lấy mẫu Floyd $O(K)$ không lặp (`init_forgy`), cặp kernel `run_kmeans_seq` (`-fno-tree-vectorize`) và `run_kmeans_seq_simd` (`-O3 -march=native -fopenmp-simd`) cùng bộ kiểm thử `test_kmeans_base`.
-- Chỉnh sửa của nhóm: Sau rà soát 5 trục, thay phép nhân nghịch đảo `* (1.0 / cnt)` bằng phép chia IEEE 754 trực tiếp `sums[...] / static_cast<double>(cnt)` trong `finalize_centroids_from_buffers`, kiểm tra `initial_centroids`/`InitMethod` trước khi cấp phát `labels`, và bổ sung test cho nhánh dừng `tol` khi vẫn còn điểm đổi cụm (`changed_points > 0`), biên `N = 1, D = 1, K = 1`, chặn `InitMethod::KMeansPP` khi chưa truyền tâm, cũng như đối chiếu 3 bộ mẫu PR #7 (`data/sample/*.bin`).
-- Kiểm chứng: `mingw32-make clean && mingw32-make seq seq_simd omp mpi debug && mingw32-make test && mingw32-make test_mpi` trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`) đều PASS (`test_common` trên 4 target, `test_kmeans_base` ở cả `-O3` tách cờ lẫn `_GLIBCXX_DEBUG`, và `test_common_mpi` ở `ranks=2, 4`).
-- Commit/issue liên quan: Commit & merge `T07` và `T15` trên nhánh `duong` vào `main`
+- Mục đích: Thiết kế PCAM trọng tâm A2 (`docs/pcam_design.md`, `T07`) và triển khai lõi tuần tự/SIMD/Forgy (`T15`).
+- Prompt hoặc tóm tắt prompt: Viết tài liệu PCAM 4 pha, tạo 6 tệp `src/kmeans/` (`forgy`, `seq`, `seq_simd`), `tests/test_kmeans_base.cpp` và rà soát 5 trục.
+- Kết quả: Tạo `docs/pcam_design.md` (124 dòng), 6 tệp `src/kmeans/`, `tests/test_kmeans_base.cpp` và cập nhật `Makefile` (`LF`, `CR = 0`).
+- Phần đã sử dụng: Tài liệu PCAM A2, kiểu/biến thể `kmeans_{types,variants,common}`, `init_forgy` O(K) và kernel `seq` / `seq_simd`.
+- Chỉnh sửa của nhóm: Đổi phép nhân nghịch đảo thành chia IEEE 754 trực tiếp, kiểm tra `InitMethod` trước cấp phát, thêm ca biên `N=D=K=1`, `tol` và 3 file mẫu PR #7.
+- Kiểm chứng: `mingw32-make clean && seq seq_simd omp mpi debug && test && test_mpi` đều PASS (gồm `_GLIBCXX_DEBUG` và `ranks=2, 4`).
+- Commit/issue liên quan: Nhánh `duong` merge vào `main` (`T07`, `T15`)
 
 ### D9
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Đồng bộ `CONTRIBUTIONS.md` và bảng tóm tắt Mục 9 trên Google Sheet khớp với phần điều chỉnh phân công `T09` (`dot_seq`, `dot_seq_simd`) Quỳnh Anh vừa cập nhật trên `KeHoach_TheoDoi`.
-- Prompt hoặc tóm tắt prompt: Đối chiếu trực tiếp từng đầu mục `T09–T14`, `T38`, `E01–E04`, `E17` trên `KeHoach_TheoDoi`, giữ nguyên các phần Quỳnh Anh không chuyển (`T10`, `T12` vẫn của Dương) và cập nhật khớp `CONTRIBUTIONS.md` cùng mô tả Mục 9 trên Sheet.
-- Kết quả: Chuyển `dot_seq`, `dot_seq_simd` từ hàng của Dương sang hàng của Quỳnh Anh trong `CONTRIBUTIONS.md` và cập nhật `KeHoach_TheoDoi!I137:I138`.
-- Phần đã sử dụng: Đối chiếu diff phân công giữa Google Sheet `KeHoach_TheoDoi` và `CONTRIBUTIONS.md`.
-- Chỉnh sửa của nhóm: Giữ nguyên toàn bộ tỷ lệ dự kiến (`50% / 50%`) và giữ nguyên các đầu việc khác (`T10`, `T12` của Dương; `T11`, `T13`, `T14`, `T38` của Quỳnh Anh) đúng theo bảng WBS hiện hành trên Sheet.
-- Kiểm chứng: Đọc lại trực tiếp `KeHoach_TheoDoi!A136:I140` và kiểm tra dòng `CONTRIBUTIONS.md` khớp hoàn toàn từng tên tệp/hàm với WBS (`T09..T14`, `T38`).
-- Commit/issue liên quan: Commit đồng bộ `CONTRIBUTIONS.md` trên nhánh `duong` và merge vào `main`
+- Mục đích: Đồng bộ `CONTRIBUTIONS.md` và Sheet Mục 9 sau khi Quỳnh Anh nhận `T09` (`dot_seq`, `dot_seq_simd`).
+- Prompt hoặc tóm tắt prompt: Đối chiếu `T09–T14`, `T38`, `E01–E04`, `E17` trên `KeHoach_TheoDoi` để cập nhật đúng phần chuyển giao của `T09`.
+- Kết quả: Chuyển `dot_seq`, `dot_seq_simd` sang hàng Quỳnh Anh trong `CONTRIBUTIONS.md` và cập nhật `KeHoach_TheoDoi!I137:I138`.
+- Phần đã sử dụng: Bảng đối chiếu chéo phân công giữa `KeHoach_TheoDoi` và `CONTRIBUTIONS.md`.
+- Chỉnh sửa của nhóm: Giữ nguyên tỷ lệ `50% / 50%` và các mục chưa đổi (`T10`, `T12` của Dương; `T11`, `T13`, `T14`, `T38` của Quỳnh Anh).
+- Kiểm chứng: Đọc lại `KeHoach_TheoDoi!A136:I140` và đối chiếu từng tên tệp/hàm trong `CONTRIBUTIONS.md` khớp hoàn toàn.
+- Commit/issue liên quan: Nhánh `duong` merge vào `main` (đồng bộ `T09`)
 
 ### D10
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Triển khai biến thể `kmeans_omp_thread_local` (`T19`), bộ kiểm thử tích hợp/biên Bài A2 `tests/test_kmeans.cpp` (`T18`), và bổ sung target `test_*_asan` cùng GitHub Actions CI chạy `ASan`/`UBSan` trên Linux.
-- Prompt hoặc tóm tắt prompt: Hiện thực hóa `src/kmeans/kmeans_omp.cpp` (`OmpThreadLocal` 2 pha với `default(none)`, `schedule(runtime)`, bộ đệm căn lề 64 byte theo luồng, bọc `#ifdef _OPENMP`), xây dựng `tests/test_kmeans.cpp` kiểm định `T15` + `T19`, review 5 trục + phản biện đối kháng, và dựng `.github/workflows/ci.yml` + `Makefile` (`test_kmeans_debug`, `test_asan`) để chạy ASan/UBSan trên `ubuntu-latest`.
-- Kết quả: Tạo `src/kmeans/kmeans_omp.cpp` (`T19`), `tests/test_kmeans.cpp` (`T18`), `.github/workflows/ci.yml`, và cập nhật `Makefile` (`test_kmeans_debug`, `test_*_asan`, `test_asan`) + `.gitattributes` (`*.yml`/`*.yaml` `eol=lf`).
-- Phần đã sử dụng: Khung 2 pha `t_assign_ms` / `t_update_ms` của `run_kmeans_omp_thread_local` (`Aligned64Allocator` bội số 64 byte), bộ test `tests/test_kmeans.cpp` cùng workflow CI `ubuntu-latest` (`seq`, `seq_simd`, `omp`, `mpi`, `debug`, `asan`, `test`, `test_asan`, `test_mpi`).
-- Chỉnh sửa của nhóm: Rà soát thay bộ đệm `std::vector` lồng nhau bằng bộ đệm phẳng liên tục căn lề 64 byte (`Aligned64Allocator` + bước 8 phần tử) tránh cả chia sẻ dòng cache lẫn UB con trỏ đối tượng con dưới UBSan, giới hạn số bộ đệm theo `omp_get_thread_limit()`, bảo toàn bất biến `t_compute_ms >= t_assign_ms + t_update_ms + t_comm_ms`, bổ sung oracle kiểm tra độc lập tâm/nhãn/SSE và ca `InitMethod::KMeansPP`, gắn `test_kmeans_debug` + `test_asan` vào `Makefile`, lọc phần mở rộng văn bản ở bước kiểm tra LF của `ci.yml` để không quét nhầm file nhị phân trong `docs/`/`__pycache__`, và giữ `cancel-in-progress` chỉ cho nhánh phụ.
-- Kiểm chứng: Chạy sạch trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`): `mingw32-make clean`, `mingw32-make seq seq_simd omp mpi debug`, `mingw32-make test` (`9/9` binary gồm `test_kmeans` và `test_kmeans_debug` đều `[PASS]`), `mingw32-make test_mpi` (`[PASS] ranks=2, 4`), `mingw32-make -n asan` & `mingw32-make -n test_asan` (`exit 0`), kiểm tra `CR = 0` trên toàn bộ tệp tạo/sửa; riêng `make test_asan` chờ chạy thực tế trên GitHub Actions `ubuntu-latest` khi push.
+- Mục đích: Triển khai `kmeans_omp_thread_local` (`T19`), `test_kmeans.cpp` (`T18`) và CI `ASan`/`UBSan` trên Linux.
+- Prompt hoặc tóm tắt prompt: Viết `run_kmeans_omp_thread_local` (`default(none)`, `schedule(runtime)`, căn lề 64B), `tests/test_kmeans.cpp`, `test_asan` và `.github/workflows/ci.yml`.
+- Kết quả: Tạo `src/kmeans/kmeans_omp.cpp`, `tests/test_kmeans.cpp`, `.github/workflows/ci.yml`; cập nhật `Makefile` (`test_kmeans_debug`, `test_asan`) và `.gitattributes`.
+- Phần đã sử dụng: Khung 2 pha với `Aligned64Allocator`, bộ kiểm thử tích hợp/oracle `T18` và workflow CI `ubuntu-latest`.
+- Chỉnh sửa của nhóm: Dùng bộ đệm phẳng 64B tránh false sharing/UB, giới hạn theo `omp_get_thread_limit()`, bảo toàn `t_compute_ms >= t_assign_ms + t_update_ms + t_comm_ms`, lọc đuôi file khi check LF.
+- Kiểm chứng: Trên Win11 MSYS2: `9/9` test binary (gồm `test_kmeans_debug`) và `test_mpi` (`ranks=2, 4`) PASS; `make -n asan` / `test_asan` exit `0`; `CR = 0`.
 - Commit/issue liên quan: Nhánh `duong` (`T18`, `T19`, CI `ASan`/`UBSan`)
 
 ### D11
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Triển khai biến thể tối ưu 1 lượt đọc `kmeans_omp_fused_padded_simd` (`T21`) trong `src/kmeans/kmeans_omp.cpp` và mở rộng `tests/test_kmeans.cpp` kiểm định đầy đủ biến thể mới.
-- Prompt hoặc tóm tắt prompt: Hiện thực hóa `run_kmeans_omp_fused_padded_simd` hợp nhất Pha 1 (gán cụm + tích lũy cục bộ căn lề 64 byte kết hợp `#pragma omp simd`) trong 1 lần duyệt DRAM, nối Pha 2 gộp bộ đệm luồng và tính SSE trên `c_new`, rà soát 5 trục với `code-reviewer` và kiểm chứng toàn bộ target Windows.
-- Kết quả: Cập nhật `src/kmeans/kmeans_omp.cpp` (`T21`), `tests/test_kmeans.cpp` (chạy đầy đủ ma trận ca biên, lịch và 3 tệp mẫu cho `OmpFusedPaddedSimd`) và `AI_USAGE.md` (`D11`).
-- Phần đã sử dụng: Kiến trúc `ThreadLocalScratch` dùng chung (`Aligned64Allocator` bước 64 byte), hàm gộp cụm `merge_single_cluster`, vùng song song 1-pass `run_kmeans_omp_fused_padded_simd` với `default(none)` + `schedule(runtime)` + `#pragma omp simd` và bộ kiểm thử `tests/test_kmeans.cpp`.
-- Chỉnh sửa của nhóm: Sau rà soát 5 trục, tách `ThreadLocalScratch` và `merge_single_cluster` để tránh trùng lặp giữa `OmpThreadLocal` và `OmpFusedPaddedSimd`, lưu `phase1_threads` từ Pha 1 truyền sang Pha 2 tránh lệch team size giữa hai vùng `omp parallel`, bổ sung vòng lặp kiểm tra tham số rỗng/`NaN`/`Inf` đối xứng cho `OmpFusedPaddedSimd`, và rà sạch ghi chú mang dấu vết ID tạm trong mã nguồn.
-- Kiểm chứng: Chạy sạch trên Windows 11 MSYS2 UCRT64 (`-std=c++17 -Wall -Wextra -Werror`, không `-ffast-math`): `mingw32-make clean`, `mingw32-make seq seq_simd omp mpi debug`, `mingw32-make test` (`9/9` binary gồm `test_kmeans` và `test_kmeans_debug` đều `[PASS]`), `mingw32-make test_mpi` (`[PASS] ranks=2, 4`), kiểm tra `OMP_THREAD_LIMIT={1,2}` và `OMP_DYNAMIC=TRUE`/`OMP_NUM_THREADS=1`/`OMP_SCHEDULE=dynamic,1`, biên dịch cú pháp `kmeans_omp.cpp` với `-DTARGET_SEQ`/`-DTARGET_SEQ_SIMD`/`-DTARGET_MPI` thoát mã `0`, và kiểm tra `CR = 0` trên toàn bộ tệp sửa.
+- Mục đích: Triển khai biến thể 1-pass `kmeans_omp_fused_padded_simd` (`T21`) và mở rộng `tests/test_kmeans.cpp`.
+- Prompt hoặc tóm tắt prompt: Viết `run_kmeans_omp_fused_padded_simd` gộp gán cụm + tích lũy cục bộ căn lề 64B (`#pragma omp simd`), nối Pha 2 tính SSE trên `c_new`.
+- Kết quả: Cập nhật `src/kmeans/kmeans_omp.cpp` (`T21`), `tests/test_kmeans.cpp` (ma trận ca biên/lịch/3 file mẫu) và `AI_USAGE.md` (`D11`).
+- Phần đã sử dụng: `ThreadLocalScratch` (bước 64B), `merge_single_cluster` và `run_kmeans_omp_fused_padded_simd` với `default(none)`, `schedule(runtime)`, `omp simd`.
+- Chỉnh sửa của nhóm: Tách helper tránh trùng code, truyền `phase1_threads` sang Pha 2 tránh lệch team size, kiểm tra rỗng/`NaN`/`Inf` đối xứng và xóa ghi chú thừa.
+- Kiểm chứng: `9/9` test binary và `test_mpi` (`ranks=2, 4`) PASS; đạt biến môi trường `OMP_THREAD_LIMIT={1,2}`, `OMP_DYNAMIC=TRUE`; biên dịch `-DTARGET_SEQ/SEQ_SIMD/MPI` exit `0`; `CR = 0`.
 - Commit/issue liên quan: Nhánh `duong` (`T21`)
+
+### D12
+- Thời gian: 2026-12-08
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Đồng bộ `CONTRIBUTIONS.md`, Sheet Mục 9 và rút gọn nhật ký `D1..D11`.
+- Prompt hoặc tóm tắt prompt: Chuyển `T10`/`T12` sang Quỳnh Anh, thêm CI/`test_asan` cho Dương, giữ `50% / 50%` và rút gọn trọng tâm `D1..D11`.
+- Kết quả: Cập nhật `CONTRIBUTIONS.md`, `KeHoach_TheoDoi!I137:I138` (`17` Core/người) và `AI_USAGE.md` (`D1..D12`).
+- Phần đã sử dụng: Bảng đối chiếu phân công từ WBS `KeHoach_TheoDoi` và mẫu rút gọn nhật ký B.2.
+- Chỉnh sửa của nhóm: Rà khớp tên file/task, rút gọn `D1..D11`, giữ nguyên `QA1..QA3`, `## Tuyên bố` và tỷ lệ `50% / 50%`.
+- Kiểm chứng: Đọc lại `KeHoach_TheoDoi!I137:I138`, kiểm tra `git diff`, xác nhận `CR = 0`.
+- Commit/issue liên quan: Nhánh `duong` (đồng bộ `CONTRIBUTIONS.md` & `AI_USAGE.md`)
 
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
