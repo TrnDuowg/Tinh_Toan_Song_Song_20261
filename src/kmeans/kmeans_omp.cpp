@@ -430,6 +430,167 @@ KMeansResult run_kmeans_omp_fused_padded_simd(const bin_io::MatrixData& matrix,
     return res;
 }
 
+// Contention baselines for E06/E07 (docs/pcam_design.md §2.2): every thread adds straight into ONE
+// shared sums[K*D] / counts[K]. UseAtomic = false is omp_critical, true is omp_atomic.
+//
+// Design notes:
+// - omp_critical locks the whole per-point update (count + D sums) under one global named
+//   critical. That serialises the Update phase on purpose: it is the worst-case baseline PCAM
+//   §2.2 asks us to measure, not an oversight.
+// - sums/counts are plain std::vector with no alignas(64) padding, so threads keep fighting
+//   over the same cache lines; that contention is exactly what E06/E07 measure against
+//   thread_local / fused_padded_simd.
+// - Phase 1 (assignment) and the SSE pass are copied from run_kmeans_omp_thread_local instead
+//   of being factored into shared helpers, to avoid touching Duong's tested runner while
+//   T18/T22 are in flight; merge them into helpers after T22.
+template <bool UseAtomic>
+KMeansResult run_kmeans_omp_shared(const bin_io::MatrixData& matrix,
+                                   const KMeansConfig& cfg,
+                                   const std::vector<double>* initial_centroids) {
+    KMeansResult res;
+    std::vector<double> c_old;
+    detail::prepare_kmeans_run(matrix,
+                               cfg,
+                               UseAtomic ? KMeansVariant::OmpAtomic : KMeansVariant::OmpCritical,
+                               initial_centroids,
+                               res,
+                               c_old);
+
+    configure_omp_runtime(cfg);
+
+    std::uint64_t n = res.n;
+    std::uint64_t d = res.d;
+    std::uint64_t k = res.k;
+    const double* x = matrix.data.data();
+    std::uint64_t* labels_ptr = res.labels.data();
+
+    const std::size_t kd = static_cast<std::size_t>(k * d);
+    std::vector<double> c_new(kd, 0.0);
+    std::vector<double> sums(kd, 0.0);
+    std::vector<std::uint64_t> counts(static_cast<std::size_t>(k), 0ULL);
+    double* sums_ptr = sums.data();
+    std::uint64_t* counts_ptr = counts.data();
+
+    if (cfg.record_sse_history) {
+        res.history.reserve(cfg.max_iter);
+    }
+
+    double prev_sse = 0.0;
+    const auto compute_start = timer::now();
+
+    for (std::uint32_t iter = 1U; iter <= cfg.max_iter; ++iter) {
+        const auto iter_start = timer::now();
+        const double* c_old_ptr = c_old.data();
+
+        // Phase 1: Parallel cluster assignment (copied from thread_local, see design notes)
+        const auto assign_start = timer::now();
+        std::uint64_t changed_points = 0ULL;
+
+#pragma omp parallel for default(none) num_threads(cfg.threads) \
+    shared(x, c_old_ptr, labels_ptr, n, d, k) \
+    reduction(+ : changed_points) schedule(runtime)
+        for (std::uint64_t i = 0ULL; i < n; ++i) {
+            const double* xi = x + static_cast<std::size_t>(i * d);
+            double best_dist = std::numeric_limits<double>::infinity();
+            std::uint64_t best_k = 0ULL;
+
+            for (std::uint64_t c = 0ULL; c < k; ++c) {
+                const double* cc = c_old_ptr + static_cast<std::size_t>(c * d);
+                double dist = 0.0;
+                for (std::uint64_t j = 0ULL; j < d; ++j) {
+                    const double diff = xi[static_cast<std::size_t>(j)] -
+                                        cc[static_cast<std::size_t>(j)];
+                    dist += diff * diff;
+                }
+                if (dist < best_dist) {
+                    best_dist = dist;
+                    best_k = c;
+                }
+            }
+
+            if (best_k != labels_ptr[static_cast<std::size_t>(i)]) {
+                labels_ptr[static_cast<std::size_t>(i)] = best_k;
+                ++changed_points;
+            }
+        }
+        res.t_assign_ms += timer::elapsed_ms(assign_start, timer::now());
+
+        // Phase 2: Concurrent writes into the shared sums/counts, then c_new and SSE on c_new
+        const auto update_start = timer::now();
+        std::fill(sums.begin(), sums.end(), 0.0);
+        std::fill(counts.begin(), counts.end(), 0ULL);
+
+#pragma omp parallel for default(none) num_threads(cfg.threads) \
+    shared(x, labels_ptr, sums_ptr, counts_ptr, n, d) schedule(runtime)
+        for (std::uint64_t i = 0ULL; i < n; ++i) {
+            const std::uint64_t cid = labels_ptr[static_cast<std::size_t>(i)];
+            const double* xi = x + static_cast<std::size_t>(i * d);
+            double* dst = sums_ptr + static_cast<std::size_t>(cid * d);
+            if constexpr (UseAtomic) {
+                // Element-level lock: each count/sum slot is updated atomically on its own.
+#pragma omp atomic update
+                counts_ptr[static_cast<std::size_t>(cid)] += 1ULL;
+                for (std::uint64_t j = 0ULL; j < d; ++j) {
+#pragma omp atomic update
+                    dst[static_cast<std::size_t>(j)] += xi[static_cast<std::size_t>(j)];
+                }
+            } else {
+                // One global lock around the whole per-point update (see design notes).
+#pragma omp critical(ttss_kmeans_update)
+                {
+                    counts_ptr[static_cast<std::size_t>(cid)] += 1ULL;
+                    for (std::uint64_t j = 0ULL; j < d; ++j) {
+                        dst[static_cast<std::size_t>(j)] += xi[static_cast<std::size_t>(j)];
+                    }
+                }
+            }
+        }
+
+        detail::finalize_centroids_from_buffers(k, d, sums, counts, c_old, c_new);
+
+        const double* c_new_ptr = c_new.data();
+        double curr_sse = 0.0;
+#pragma omp parallel for default(none) num_threads(cfg.threads) \
+    shared(x, labels_ptr, c_new_ptr, n, d) reduction(+ : curr_sse) schedule(runtime)
+        for (std::uint64_t i = 0ULL; i < n; ++i) {
+            const std::uint64_t cid = labels_ptr[static_cast<std::size_t>(i)];
+            const double* xi = x + static_cast<std::size_t>(i * d);
+            const double* cc = c_new_ptr + static_cast<std::size_t>(cid * d);
+            double dist = 0.0;
+            for (std::uint64_t j = 0ULL; j < d; ++j) {
+                const double diff = xi[static_cast<std::size_t>(j)] -
+                                    cc[static_cast<std::size_t>(j)];
+                dist += diff * diff;
+            }
+            curr_sse += dist;
+        }
+
+        c_old.swap(c_new);
+        res.t_update_ms += timer::elapsed_ms(update_start, timer::now());
+
+        const double iter_ms = timer::elapsed_ms(iter_start, timer::now());
+        if (cfg.record_sse_history) {
+            res.history.push_back(KMeansIterStat{iter, curr_sse, changed_points, iter_ms});
+        }
+
+        res.iters_done = iter;
+        res.final_sse = curr_sse;
+
+        if (detail::should_stop_lloyd(cfg, iter, prev_sse, curr_sse, changed_points)) {
+            res.converged = true;
+            break;
+        }
+        prev_sse = curr_sse;
+    }
+
+    const double raw_compute_ms = timer::elapsed_ms(compute_start, timer::now());
+    const double compute_ms =
+        std::max(raw_compute_ms, res.t_assign_ms + res.t_update_ms + res.t_comm_ms);
+    res.centroids = std::move(c_old);
+    detail::finalize_kmeans_metrics(res, compute_ms);
+    return res;
+}
+
 } // namespace
 
 KMeansResult run_kmeans_omp(const bin_io::MatrixData& matrix,
@@ -439,9 +600,9 @@ KMeansResult run_kmeans_omp(const bin_io::MatrixData& matrix,
         case KMeansVariant::OmpThreadLocal:
             return run_kmeans_omp_thread_local(matrix, cfg, initial_centroids);
         case KMeansVariant::OmpCritical:
+            return run_kmeans_omp_shared<false>(matrix, cfg, initial_centroids);
         case KMeansVariant::OmpAtomic:
-            throw std::logic_error(
-                "OpenMP critical/atomic variants are not implemented yet");
+            return run_kmeans_omp_shared<true>(matrix, cfg, initial_centroids);
         case KMeansVariant::OmpFusedPaddedSimd:
             return run_kmeans_omp_fused_padded_simd(matrix, cfg, initial_centroids);
         case KMeansVariant::Seq:

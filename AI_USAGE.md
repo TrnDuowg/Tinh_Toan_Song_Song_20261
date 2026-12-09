@@ -196,5 +196,44 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Build và test trên Linux (g++, libgomp) trong môi trường của Claude; chưa chạy trên máy Windows chuẩn. Phát hiện `rel_error` của tổng tuần tự đạt `~1.3e-11` ở `N = 2e7` và `~4.3e-11` ở `N = 1e8`, vượt ngưỡng `1e-11` của hợp đồng; `dot_cli` chỉ in cảnh báo (xem mô tả PR).
 - Commit/issue liên quan: xem Pull Request của nhánh `a1-dot`.
 
+### QA4
+- Thời gian: 2026-12-08
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Cài đặt `T16`: `init_kmeanspp` tuần tự và song song bước cập nhật `min_dist_sq` (OpenMP, `default(none)`), tổng tiền tố 2 mức để rút mẫu có trọng số, và `init_centroids` nối vào mọi runner K-means.
+- Prompt hoặc tóm tắt prompt: Lên plan T16 theo Sheet và `docs/interface_contract.md` mục 5 bước 4; Quỳnh Anh bổ sung 4 yêu cầu (fallback `last_nonzero_b` và `B = min(threads, n)`; `parallel == false` không gọi `omp_*`; chỉ so `==` giữa các schedule và `threads = 1` với tuần tự; kiểm tra tham số trong `init_centroids` và thêm `-fsyntax-only` cho `seq_simd`) rồi triển khai theo TDD.
+- Kết quả: `src/kmeans/kmeans_init.cpp` (`init_kmeanspp`, `init_centroids`), `src/kmeans/kmeans_common.hpp` gọi `init_centroids`; test mới trong `tests/test_kmeans_base.cpp` và sửa đoạn KMeansPP trong `tests/test_kmeans.cpp` (trước đây khẳng định phải ném lỗi).
+- Phần đã sử dụng: Toàn bộ mã sau khi Quỳnh Anh rà soát.
+- Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát.)*
+- Kiểm chứng: `mingw32-make test` trên Windows MSYS2 UCRT64 (g++ 16.2) PASS toàn bộ (`test_common`, `test_dot`, `test_kmeans_base`, `test_kmeans`, kể cả bản `_debug`); biên dịch `-fsyntax-only` `kmeans_init.cpp` với cờ `seq`, `seq_simd`, `mpi` (không OpenMP) không cảnh báo. ASan/UBSan chạy trên CI Linux khi push.
+- Commit/issue liên quan: `12d10a9`, `659e54f`, `a509866` (nhánh `quynhanh`).
+
+### QA5
+- Thời gian: 2026-12-08
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Hoàn tất `T17`: hàm `write_sse_log` ghi lịch sử SSE (đã lưu trên RAM trong vòng lặp) ra CSV `--sse-log` sau khi `t_compute_ms` dừng; khóa bằng test hai chế độ `fixed_iter`/`tol`.
+- Prompt hoặc tóm tắt prompt: Lên plan T17 theo Sheet và `docs/interface_contract.md` (mục 4 "chống nhiễu I/O", 5.2, 5.3, 6.2); Quỳnh Anh bổ sung yêu cầu (include guard, `binary | trunc`, locale `C`, từ chối NaN/Inf, kiểm tra `flush`/`close`; test dùng tệp tạm duy nhất + RAII, đọc nhị phân kiểm tra không có `\r`, kiểm tra `pos == field.size()`, ca đường dẫn rỗng, 2 test biên `Tol`; ghi thứ tự gọi vào hợp đồng mục 5.2 và mục 7).
+- Kết quả: `src/kmeans/sse_log.hpp` (mới), test `test_write_sse_log` và `test_tol_mode_edges` trong `tests/test_kmeans_base.cpp`, cập nhật `docs/interface_contract.md` mục 5.2 và 7. Rà soát xác nhận các runner hiện có đã `reserve(max_iter)` và không có I/O trong vòng Lloyd.
+- Phần đã sử dụng: Toàn bộ mã sau khi Quỳnh Anh rà soát.
+- Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát.)*
+- Kiểm chứng: `mingw32-make test` trên Windows MSYS2 UCRT64 (g++ 16.2) PASS toàn bộ, kể cả bản `_debug`. Lần chạy đầu phát hiện kỳ vọng `changed_points` ở vòng 2 của test biên tính tay sai (thực tế `1`, không phải `2`); đã sửa test, mã không đổi.
+- Commit/issue liên quan: xem nhánh `quynhanh` (commit `feat(a2): add post-compute SSE history writer for --sse-log (T17)` và commit tài liệu đi kèm).
+
+### QA6
+- Thời gian: 2026-12-08
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Cài đặt `T20`: hai biến thể đối chứng tranh chấp `omp_critical` và `omp_atomic` (runner chung `run_kmeans_omp_shared<UseAtomic>` trong `src/kmeans/kmeans_omp.cpp`) và đưa chúng vào bộ test `tests/test_kmeans.cpp`.
+- Prompt hoặc tóm tắt prompt: Lên plan T20 theo Sheet, `docs/interface_contract.md` (mục 1, 4, 5, 8) và `docs/pcam_design.md` §2.2; Quỳnh Anh bổ sung: ghi chú kiến trúc inline, chỉ chạy `mingw32-make test` trên Windows (ASan qua CI Linux), rà đủ mọi danh sách biến thể trong test, chạy thí nghiệm xóa `atomic` để chứng minh test bắt lỗi.
+- Kết quả: Pha 1 gán cụm song song; Pha 2 mọi luồng cộng thẳng vào một mảng chung `sums[K*D]`, `counts[K]` (`critical` khóa cả điểm, `atomic` khóa từng phần tử), tâm mới qua `detail::finalize_centroids_from_buffers`, SSE trên `c_new`. Ba quyết định thiết kế:
+  1. `omp_critical` khóa cả cập nhật một điểm bằng `critical(ttss_kmeans_update)`: tuần tự hóa pha Update có chủ đích, làm đối chứng xấu nhất cho E06/E07 theo PCAM §2.2.
+  2. `sums`/`counts` không padding `alignas(64)`: giữ nguyên tranh chấp cache line — chính là hiện tượng E06/E07 cần đo so với `thread_local`/`fused_padded_simd`.
+  3. Tạm chép Pha 1 và vòng SSE từ `omp_thread_local` thay vì tách helper chung, để không sửa runner đã test của Dương trong lúc T18/T22 đang làm; sẽ gộp helper sau T22.
+- Phần đã sử dụng: Toàn bộ mã sau khi Quỳnh Anh rà soát.
+- Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát.)*
+- Kiểm chứng: `mingw32-make test` trên Windows MSYS2 UCRT64 (g++ 16.2) PASS toàn bộ, kể cả bản `_debug`. Hai biến thể được thêm vào 6 cấu hình `verify_runner_contract` (p = 1, 4, 8) và 10 danh sách biến thể trong `tests/test_kmeans.cpp`; `p = 1` khớp `seq` (`labels ==`, SSE sai số `1e-11`), `p > 1` sai số SSE `< 1e-6`. Test mới `test_shared_accum_contention` (`x_i = i`, `N = 20000`, 8 luồng, `K = 1` và `K = 2` lệch) so tâm bằng đúng trung bình. Thí nghiệm: tạm xóa `#pragma omp atomic update` trước `counts[cid]` → 3/3 lần chạy test FAIL (6 assert của `test_shared_accum_contention` cùng các test so sánh với `seq`), khôi phục lại thì PASS; bản bị xóa không được commit. ASan/UBSan chạy trên CI Linux khi push.
+- Commit/issue liên quan: `2d135a6`, `5cc602a` (nhánh `quynhanh`).
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.

@@ -55,11 +55,8 @@ inline void prepare_kmeans_run(const bin_io::MatrixData& matrix,
             }
         }
         out_centroids = *initial_centroids;
-    } else if (cfg.init_method == InitMethod::Forgy) {
-        out_centroids = init_forgy(matrix.data.data(), matrix.n, matrix.d, cfg.k, cfg.seed);
     } else {
-        throw std::invalid_argument(
-            "KMeansPP initialization requires T16 init_kmeanspp or explicit initial_centroids");
+        out_centroids = init_centroids(matrix, cfg);
     }
     out_res.t_init_ms = timer::elapsed_ms(init_start, timer::now());
     out_res.labels.assign(static_cast<std::size_t>(matrix.n),

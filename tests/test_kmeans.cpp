@@ -1,6 +1,7 @@
 // Integration & contract tests for Bài A2 K-means (docs/interface_contract.md §4.2).
 // Compiled with -fopenmp; seq and seq_simd objects are linked with isolated compiler flags.
-// Covers seq, seq_simd, init_forgy, omp_thread_local, and omp_fused_padded_simd.
+// Covers seq, seq_simd, init_forgy, omp_critical, omp_atomic, omp_thread_local, and
+// omp_fused_padded_simd.
 
 #include "common/bin_io.hpp"
 #include "kmeans/kmeans_variants.hpp"
@@ -523,6 +524,8 @@ void test_invalid_arguments() {
         for (const auto& pair : std::vector<std::pair<RunnerFn, ttss_kmeans::KMeansVariant>>{
                  {ttss_kmeans::run_kmeans_seq, ttss_kmeans::KMeansVariant::Seq},
                  {ttss_kmeans::run_kmeans_seq_simd, ttss_kmeans::KMeansVariant::SeqSimd},
+                 {ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpCritical},
+                 {ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpAtomic},
                  {ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpThreadLocal},
                  {ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}}) {
             ttss_kmeans::KMeansConfig cfg;
@@ -549,7 +552,9 @@ void test_invalid_arguments() {
 
     // Empty/mismatched matrix
     for (ttss_kmeans::KMeansVariant omp_var :
-         {ttss_kmeans::KMeansVariant::OmpThreadLocal,
+         {ttss_kmeans::KMeansVariant::OmpCritical,
+          ttss_kmeans::KMeansVariant::OmpAtomic,
+          ttss_kmeans::KMeansVariant::OmpThreadLocal,
           ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
         const auto m_n0 = make_matrix(0ULL, 2ULL, {});
         const auto m_d0 = make_matrix(2ULL, 0ULL, {});
@@ -597,7 +602,9 @@ void test_invalid_arguments() {
 
     // Explicit initial_centroids validation
     for (ttss_kmeans::KMeansVariant omp_var :
-         {ttss_kmeans::KMeansVariant::OmpThreadLocal,
+         {ttss_kmeans::KMeansVariant::OmpCritical,
+          ttss_kmeans::KMeansVariant::OmpAtomic,
+          ttss_kmeans::KMeansVariant::OmpThreadLocal,
           ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
         ttss_kmeans::KMeansConfig cfg;
         cfg.variant = omp_var;
@@ -611,18 +618,26 @@ void test_invalid_arguments() {
         expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m, cfg, &inf_c); }, "Inf init");
     }
 
-    // KMeansPP without explicit initial_centroids is rejected while init_kmeanspp is unlinked;
+    // KMeansPP without explicit initial_centroids runs init_kmeanspp (sequential and parallel);
     // explicit initial_centroids with InitMethod::KMeansPP must still work.
     for (ttss_kmeans::KMeansVariant omp_var :
-         {ttss_kmeans::KMeansVariant::OmpThreadLocal,
+         {ttss_kmeans::KMeansVariant::OmpCritical,
+          ttss_kmeans::KMeansVariant::OmpAtomic,
+          ttss_kmeans::KMeansVariant::OmpThreadLocal,
           ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
         ttss_kmeans::KMeansConfig kpp_cfg;
         kpp_cfg.variant = omp_var;
         kpp_cfg.init_method = ttss_kmeans::InitMethod::KMeansPP;
         kpp_cfg.k = 2ULL;
         kpp_cfg.threads = 2;
-        expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m, kpp_cfg, nullptr); },
-                           "omp KMeansPP without explicit centroids");
+        for (bool init_par : {false, true}) {
+            kpp_cfg.init_parallel = init_par;
+            const auto res_auto = ttss_kmeans::run_kmeans_omp(m, kpp_cfg, nullptr);
+            check_common_invariants(res_auto, 3ULL, 2ULL, 2ULL, true, true,
+                                    std::string(ttss_kmeans::to_string(omp_var)) +
+                                        " KMeansPP auto init_parallel=" + (init_par ? "1" : "0"));
+        }
+        kpp_cfg.init_parallel = false;
 
         const std::vector<double> explicit_c = {1.0, 2.0, 5.0, 6.0};
         const auto res_kpp = ttss_kmeans::run_kmeans_omp(m, kpp_cfg, &explicit_c);
@@ -671,7 +686,9 @@ void test_parallel_vs_seq_samples() {
                       path + " seq_simd SSE match seq k=" + std::to_string(k));
 
             for (ttss_kmeans::KMeansVariant omp_var :
-                 {ttss_kmeans::KMeansVariant::OmpThreadLocal,
+                 {ttss_kmeans::KMeansVariant::OmpCritical,
+                  ttss_kmeans::KMeansVariant::OmpAtomic,
+                  ttss_kmeans::KMeansVariant::OmpThreadLocal,
                   ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
                 for (int p : thread_counts) {
                     ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
@@ -721,7 +738,9 @@ void test_schedules_and_chunks() {
         const auto res_seq = ttss_kmeans::run_kmeans_seq(m, cfg_seq);
 
         for (ttss_kmeans::KMeansVariant omp_var :
-             {ttss_kmeans::KMeansVariant::OmpThreadLocal,
+             {ttss_kmeans::KMeansVariant::OmpCritical,
+              ttss_kmeans::KMeansVariant::OmpAtomic,
+              ttss_kmeans::KMeansVariant::OmpThreadLocal,
               ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
             for (ttss_kmeans::OmpScheduleKind sched : schedules) {
                 for (int chunk : chunks) {
@@ -770,7 +789,9 @@ void test_non_power_of_two_dims_and_skewed() {
     const auto res_seq = ttss_kmeans::run_kmeans_seq(m, cfg_seq);
 
     for (ttss_kmeans::KMeansVariant omp_var :
-         {ttss_kmeans::KMeansVariant::OmpThreadLocal,
+         {ttss_kmeans::KMeansVariant::OmpCritical,
+          ttss_kmeans::KMeansVariant::OmpAtomic,
+          ttss_kmeans::KMeansVariant::OmpThreadLocal,
           ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
         ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
         cfg_omp.variant = omp_var;
@@ -804,7 +825,9 @@ void test_threads_exceed_n_and_high_dim_and_negative_coords() {
         const auto res_seq = ttss_kmeans::run_kmeans_seq(m, cfg_seq, &init_c);
 
         for (ttss_kmeans::KMeansVariant omp_var :
-             {ttss_kmeans::KMeansVariant::OmpThreadLocal,
+             {ttss_kmeans::KMeansVariant::OmpCritical,
+              ttss_kmeans::KMeansVariant::OmpAtomic,
+              ttss_kmeans::KMeansVariant::OmpThreadLocal,
               ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
             ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
             cfg_omp.variant = omp_var;
@@ -849,7 +872,9 @@ void test_threads_exceed_n_and_high_dim_and_negative_coords() {
         const auto res_seq = ttss_kmeans::run_kmeans_seq(m, cfg_seq);
 
         for (ttss_kmeans::KMeansVariant omp_var :
-             {ttss_kmeans::KMeansVariant::OmpThreadLocal,
+             {ttss_kmeans::KMeansVariant::OmpCritical,
+              ttss_kmeans::KMeansVariant::OmpAtomic,
+              ttss_kmeans::KMeansVariant::OmpThreadLocal,
               ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
             ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
             cfg_omp.variant = omp_var;
@@ -880,7 +905,9 @@ void test_bin_slicing_integration() {
     const auto res_seq = ttss_kmeans::run_kmeans_seq(sliced, cfg_seq);
 
     for (ttss_kmeans::KMeansVariant omp_var :
-         {ttss_kmeans::KMeansVariant::OmpThreadLocal,
+         {ttss_kmeans::KMeansVariant::OmpCritical,
+          ttss_kmeans::KMeansVariant::OmpAtomic,
+          ttss_kmeans::KMeansVariant::OmpThreadLocal,
           ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
         ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
         cfg_omp.variant = omp_var;
@@ -895,6 +922,65 @@ void test_bin_slicing_integration() {
     }
 }
 
+// Lost-update canary for the shared-buffer variants: with x_i = i every partial sum is an
+// integer below 2^53, so the result is exact in any summation order and a single lost
+// atomic/critical update shows up as a wrong centroid or count.
+void test_shared_accum_contention() {
+    constexpr std::uint64_t N = 20000ULL;
+    std::vector<double> xs(static_cast<std::size_t>(N));
+    for (std::uint64_t i = 0; i < N; ++i) {
+        xs[static_cast<std::size_t>(i)] = static_cast<double>(i);
+    }
+    const auto m1 = make_matrix(N, 1ULL, xs);
+
+    long double exact_sse = 0.0L;
+    for (std::uint64_t i = 0; i < N; ++i) {
+        const long double diff = static_cast<long double>(i) - 9999.5L;
+        exact_sse += diff * diff;
+    }
+
+    // Skewed K=2: 19990 points near 0 and 10 points near 1e6.
+    std::vector<double> xs2 = xs;
+    for (std::uint64_t i = 19990ULL; i < N; ++i) {
+        xs2[static_cast<std::size_t>(i)] = 1e6 + static_cast<double>(i);
+    }
+    const auto m2 = make_matrix(N, 1ULL, xs2);
+    const std::vector<double> c2 = {0.0, 1e6};
+
+    for (ttss_kmeans::KMeansVariant var :
+         {ttss_kmeans::KMeansVariant::OmpCritical, ttss_kmeans::KMeansVariant::OmpAtomic}) {
+        for (const auto& sched : std::vector<std::pair<ttss_kmeans::OmpScheduleKind, int>>{
+                 {ttss_kmeans::OmpScheduleKind::Static, 0},
+                 {ttss_kmeans::OmpScheduleKind::Dynamic, 1}}) {
+            const std::string tag = std::string(ttss_kmeans::to_string(var)) + " contention chunk=" +
+                                    std::to_string(sched.second);
+            ttss_kmeans::KMeansConfig cfg;
+            cfg.variant = var;
+            cfg.mode = ttss_kmeans::KMeansRunMode::FixedIter;
+            cfg.max_iter = 2U;
+            cfg.threads = 8;
+            cfg.schedule = sched.first;
+            cfg.chunk = sched.second;
+
+            cfg.k = 1ULL;
+            const auto r1 = ttss_kmeans::run_kmeans_omp(m1, cfg, nullptr);
+            CHECK_MSG(r1.centroids.size() == 1U && r1.centroids[0] == 9999.5,
+                      tag + ": K=1 centroid is the exact mean");
+            CHECK_MSG(r1.history.size() == 2U && r1.history[0].changed_points == N &&
+                          r1.history[1].changed_points == 0ULL,
+                      tag + ": K=1 changed_points");
+            CHECK_MSG(rel_close(r1.final_sse, static_cast<double>(exact_sse), 1e-12),
+                      tag + ": K=1 SSE");
+
+            cfg.k = 2ULL;
+            const auto r2 = ttss_kmeans::run_kmeans_omp(m2, cfg, &c2);
+            CHECK_MSG(r2.centroids.size() == 2U && r2.centroids[0] == 9994.5 &&
+                          r2.centroids[1] == 1e6 + 19994.5,
+                      tag + ": skewed K=2 centroids are exact group means");
+        }
+    }
+}
+
 } // namespace
 
 int main() {
@@ -905,6 +991,18 @@ int main() {
          1, ttss_kmeans::OmpScheduleKind::Static, 0},
         {"seq_simd", ttss_kmeans::run_kmeans_seq_simd, ttss_kmeans::KMeansVariant::SeqSimd,
          1, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_critical", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpCritical,
+         1, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_critical", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpCritical,
+         4, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_critical", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpCritical,
+         8, ttss_kmeans::OmpScheduleKind::Dynamic, 2},
+        {"omp_atomic", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpAtomic,
+         1, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_atomic", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpAtomic,
+         4, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_atomic", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpAtomic,
+         8, ttss_kmeans::OmpScheduleKind::Dynamic, 2},
         {"omp_thread_local", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpThreadLocal,
          1, ttss_kmeans::OmpScheduleKind::Static, 0},
         {"omp_thread_local", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpThreadLocal,
@@ -928,8 +1026,9 @@ int main() {
     test_non_power_of_two_dims_and_skewed();
     test_threads_exceed_n_and_high_dim_and_negative_coords();
     test_bin_slicing_integration();
+    test_shared_accum_contention();
 
-    // TODO(duong): Extend runners & add KMeansPP / --sse-log / critical / atomic tests when available.
+    // TODO(duong): Extend runners & add KMeansPP / --sse-log tests when available.
 
     if (g_failures > 0) {
         std::cerr << "[FAIL] test_kmeans finished with " << g_failures
