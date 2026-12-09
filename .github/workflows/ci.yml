@@ -76,10 +76,13 @@ jobs:
         run: make clean && make -j"$(nproc)" seq seq_simd omp mpi debug asan
 
       - name: Run unit and integration tests
+        env:
+          OMP_WAIT_POLICY: PASSIVE
         run: make test
 
       - name: Run ASan and UBSan tests
         env:
+          OMP_WAIT_POLICY: PASSIVE
           ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: make test_asan

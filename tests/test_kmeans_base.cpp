@@ -223,7 +223,7 @@ void test_init_kmeanspp_parallel() {
             // parallel_threads1_equals_seq
             CHECK(init_kmeanspp(p, m.n, m.d, k, seed, true, 1, OmpScheduleKind::Static, 0) == seq);
 
-            for (int t : {2, 4, 7}) {
+            for (int t : {2, 4, 7, 8, 12}) {
                 const auto st = init_kmeanspp(p, m.n, m.d, k, seed, true, t, OmpScheduleKind::Static, 0);
                 const auto dy = init_kmeanspp(p, m.n, m.d, k, seed, true, t, OmpScheduleKind::Dynamic, 3);
                 const auto gu = init_kmeanspp(p, m.n, m.d, k, seed, true, t, OmpScheduleKind::Guided, 0);
@@ -237,6 +237,50 @@ void test_init_kmeanspp_parallel() {
         }
     }
 
+    const std::vector<double> two_groups = {
+        0.0, 0.0,   0.0, 1.0,   1.0, 0.0,
+        100.0, 100.0,   100.0, 101.0,   101.0, 100.0
+    };
+    for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+        const std::string tag = "kpp par two_groups seed=" + std::to_string(seed);
+        const auto c = init_kmeanspp(two_groups.data(), 6ULL, 2ULL, 2ULL, seed, true, 4,
+                                     OmpScheduleKind::Static, 0);
+        const auto ids = match_rows(c, two_groups, 6ULL, 2ULL, 2ULL, tag);
+        if (c.size() == 4U) {
+            CHECK(std::min(c[0], c[2]) < 50.0);
+            CHECK(std::max(c[0], c[2]) > 50.0);
+        }
+        CHECK(ids.size() == 2U && ids[0] != ids[1]);
+    }
+
+    // total_dist_sq == 0.0 fallback under parallel=true (all identical, mixed duplicates, and N < threads).
+    const std::vector<double> all_same(16U, 2.5);
+    for (int t : {1, 4, 8, 12}) {
+        const auto c_same =
+            init_kmeanspp(all_same.data(), 8ULL, 2ULL, 5ULL, 3ULL, true, t, OmpScheduleKind::Static, 0);
+        CHECK(c_same.size() == 10U && std::all_of(c_same.begin(), c_same.end(), [](double v) {
+                  return v == 2.5;
+              }));
+    }
+    const std::vector<double> dup = {2.0, 2.0, 2.0, 9.0, 9.0, 9.0};
+    for (int t : {1, 4, 8}) {
+        for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+            auto c_dup = init_kmeanspp(dup.data(), 6ULL, 1ULL, 6ULL, seed, true, t,
+                                       OmpScheduleKind::Static, 0);
+            std::sort(c_dup.begin(), c_dup.end());
+            CHECK(c_dup == dup);
+        }
+    }
+    const std::vector<double> three_dup = {1.0, 1.0, 5.0};
+    for (OmpScheduleKind sk : {OmpScheduleKind::Static, OmpScheduleKind::Dynamic}) {
+        const int ch = (sk == OmpScheduleKind::Dynamic) ? 1 : 0;
+        for (std::uint64_t seed = 1; seed <= 10; ++seed) {
+            auto c_td = init_kmeanspp(three_dup.data(), 3ULL, 1ULL, 3ULL, seed, true, 8, sk, ch);
+            std::sort(c_td.begin(), c_td.end());
+            CHECK(c_td == three_dup);
+        }
+    }
+
     // threads_exceed_n: blocks are capped at n, so no empty block skews the draw.
     const std::vector<double> three = {0.0, 0.0, 5.0, 5.0, -3.0, 7.0};
     for (std::uint64_t seed = 1; seed <= 10; ++seed) {
@@ -246,6 +290,16 @@ void test_init_kmeanspp_parallel() {
         CHECK(std::set<std::uint64_t>(ids.begin(), ids.end()).size() == 3U);
     }
 
+    const std::vector<double> huge = {0.0, 1e200};
+    expect_invalid_arg([&]() { (void)init_kmeanspp(huge.data(), 2ULL, 1ULL, 2ULL, 1ULL, true, 2, OmpScheduleKind::Static, 0); },
+                       "kpp par overflow t=2");
+    expect_invalid_arg([&]() { (void)init_kmeanspp(huge.data(), 2ULL, 1ULL, 2ULL, 1ULL, true, 4, OmpScheduleKind::Static, 0); },
+                       "kpp par overflow t=4");
+
+    expect_invalid_arg([&]() { (void)init_kmeanspp(p, m.n, m.d, 4ULL, 1ULL, false, 0, OmpScheduleKind::Static, 0); },
+                       "kpp seq threads=0");
+    expect_invalid_arg([&]() { (void)init_kmeanspp(p, m.n, m.d, 4ULL, 1ULL, false, 1, OmpScheduleKind::Static, -1); },
+                       "kpp seq chunk=-1");
     expect_invalid_arg([&]() { (void)init_kmeanspp(p, m.n, m.d, 4ULL, 1ULL, true, 0, OmpScheduleKind::Static, 0); },
                        "kpp par threads=0");
     expect_invalid_arg([&]() { (void)init_kmeanspp(p, m.n, m.d, 4ULL, 1ULL, true, 2, OmpScheduleKind::Static, -1); },
