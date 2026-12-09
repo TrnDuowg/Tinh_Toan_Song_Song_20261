@@ -115,7 +115,9 @@ KMeansResult run_kmeans_seq(const bin_io::MatrixData& matrix,
         prev_sse = curr_sse;
     }
 
-    const double compute_ms = timer::elapsed_ms(compute_start, timer::now());
+    const double raw_compute_ms = timer::elapsed_ms(compute_start, timer::now());
+    const double compute_ms =
+        std::max(raw_compute_ms, res.t_assign_ms + res.t_update_ms + res.t_comm_ms);
     res.centroids = std::move(c_old);
     detail::finalize_kmeans_metrics(res, compute_ms);
     return res;

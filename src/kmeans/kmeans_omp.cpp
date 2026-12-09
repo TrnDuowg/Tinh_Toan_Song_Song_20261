@@ -129,6 +129,47 @@ inline void merge_single_cluster(std::uint64_t cluster,
     }
 }
 
+inline double point_sq_dist(const double* a, const double* b, std::uint64_t d) noexcept {
+    double dist = 0.0;
+    for (std::uint64_t j = 0ULL; j < d; ++j) {
+        const double diff = a[static_cast<std::size_t>(j)] - b[static_cast<std::size_t>(j)];
+        dist += diff * diff;
+    }
+    return dist;
+}
+
+std::uint64_t assign_clusters_omp(const double* x,
+                                  const double* c_old_ptr,
+                                  std::uint64_t* labels_ptr,
+                                  std::uint64_t n,
+                                  std::uint64_t d,
+                                  std::uint64_t k,
+                                  int threads) {
+    std::uint64_t changed_points = 0ULL;
+#pragma omp parallel for default(none) num_threads(threads) \
+    shared(x, c_old_ptr, labels_ptr, n, d, k) \
+    reduction(+ : changed_points) schedule(runtime)
+    for (std::uint64_t i = 0ULL; i < n; ++i) {
+        const double* xi = x + static_cast<std::size_t>(i * d);
+        double best_dist = std::numeric_limits<double>::infinity();
+        std::uint64_t best_k = 0ULL;
+
+        for (std::uint64_t c = 0ULL; c < k; ++c) {
+            const double dist = point_sq_dist(xi, c_old_ptr + static_cast<std::size_t>(c * d), d);
+            if (dist < best_dist) {
+                best_dist = dist;
+                best_k = c;
+            }
+        }
+
+        if (best_k != labels_ptr[static_cast<std::size_t>(i)]) {
+            labels_ptr[static_cast<std::size_t>(i)] = best_k;
+            ++changed_points;
+        }
+    }
+    return changed_points;
+}
+
 KMeansResult run_kmeans_omp_thread_local(const bin_io::MatrixData& matrix,
                                          const KMeansConfig& cfg,
                                          const std::vector<double>* initial_centroids) {
@@ -169,35 +210,8 @@ KMeansResult run_kmeans_omp_thread_local(const bin_io::MatrixData& matrix,
 
         // Phase 1: Parallel cluster assignment (CR on X, c_old; EW on labels[i])
         const auto assign_start = timer::now();
-        std::uint64_t changed_points = 0ULL;
-
-#pragma omp parallel for default(none) num_threads(cfg.threads) \
-    shared(x, c_old_ptr, labels_ptr, n, d, k) \
-    reduction(+ : changed_points) schedule(runtime)
-        for (std::uint64_t i = 0ULL; i < n; ++i) {
-            const double* xi = x + static_cast<std::size_t>(i * d);
-            double best_dist = std::numeric_limits<double>::infinity();
-            std::uint64_t best_k = 0ULL;
-
-            for (std::uint64_t c = 0ULL; c < k; ++c) {
-                const double* cc = c_old_ptr + static_cast<std::size_t>(c * d);
-                double dist = 0.0;
-                for (std::uint64_t j = 0ULL; j < d; ++j) {
-                    const double diff = xi[static_cast<std::size_t>(j)] -
-                                        cc[static_cast<std::size_t>(j)];
-                    dist += diff * diff;
-                }
-                if (dist < best_dist) {
-                    best_dist = dist;
-                    best_k = c;
-                }
-            }
-
-            if (best_k != labels_ptr[static_cast<std::size_t>(i)]) {
-                labels_ptr[static_cast<std::size_t>(i)] = best_k;
-                ++changed_points;
-            }
-        }
+        const std::uint64_t changed_points =
+            assign_clusters_omp(x, c_old_ptr, labels_ptr, n, d, k, cfg.threads);
         res.t_assign_ms += timer::elapsed_ms(assign_start, timer::now());
 
         // Phase 2: Thread-local accumulation, parallel cluster merge, and SSE on c_new
@@ -236,15 +250,8 @@ KMeansResult run_kmeans_omp_thread_local(const bin_io::MatrixData& matrix,
 #pragma omp for schedule(runtime) reduction(+ : curr_sse)
             for (std::uint64_t i = 0ULL; i < n; ++i) {
                 const std::uint64_t cid = labels_ptr[static_cast<std::size_t>(i)];
-                const double* xi = x + static_cast<std::size_t>(i * d);
-                const double* cc = c_new_ptr + static_cast<std::size_t>(cid * d);
-                double dist = 0.0;
-                for (std::uint64_t j = 0ULL; j < d; ++j) {
-                    const double diff = xi[static_cast<std::size_t>(j)] -
-                                        cc[static_cast<std::size_t>(j)];
-                    dist += diff * diff;
-                }
-                curr_sse += dist;
+                curr_sse += point_sq_dist(x + static_cast<std::size_t>(i * d),
+                                          c_new_ptr + static_cast<std::size_t>(cid * d), d);
             }
         }
 
@@ -435,14 +442,9 @@ KMeansResult run_kmeans_omp_fused_padded_simd(const bin_io::MatrixData& matrix,
 //
 // Design notes:
 // - omp_critical locks the whole per-point update (count + D sums) under one global named
-//   critical. That serialises the Update phase on purpose: it is the worst-case baseline PCAM
-//   §2.2 asks us to measure, not an oversight.
-// - sums/counts are plain std::vector with no alignas(64) padding, so threads keep fighting
-//   over the same cache lines; that contention is exactly what E06/E07 measure against
-//   thread_local / fused_padded_simd.
-// - Phase 1 (assignment) and the SSE pass are copied from run_kmeans_omp_thread_local instead
-//   of being factored into shared helpers, to avoid touching Duong's tested runner while
-//   T18/T22 are in flight; merge them into helpers after T22.
+//   critical (O(N) lock acquires per iteration, each holding O(D) work).
+// - sums/counts are plain std::vector with no alignas(64) padding so shared cache-line contention
+//   is preserved directly for E06/E07 comparison against thread_local / fused_padded_simd.
 template <bool UseAtomic>
 KMeansResult run_kmeans_omp_shared(const bin_io::MatrixData& matrix,
                                    const KMeansConfig& cfg,
@@ -482,37 +484,10 @@ KMeansResult run_kmeans_omp_shared(const bin_io::MatrixData& matrix,
         const auto iter_start = timer::now();
         const double* c_old_ptr = c_old.data();
 
-        // Phase 1: Parallel cluster assignment (copied from thread_local, see design notes)
+        // Phase 1: Parallel cluster assignment
         const auto assign_start = timer::now();
-        std::uint64_t changed_points = 0ULL;
-
-#pragma omp parallel for default(none) num_threads(cfg.threads) \
-    shared(x, c_old_ptr, labels_ptr, n, d, k) \
-    reduction(+ : changed_points) schedule(runtime)
-        for (std::uint64_t i = 0ULL; i < n; ++i) {
-            const double* xi = x + static_cast<std::size_t>(i * d);
-            double best_dist = std::numeric_limits<double>::infinity();
-            std::uint64_t best_k = 0ULL;
-
-            for (std::uint64_t c = 0ULL; c < k; ++c) {
-                const double* cc = c_old_ptr + static_cast<std::size_t>(c * d);
-                double dist = 0.0;
-                for (std::uint64_t j = 0ULL; j < d; ++j) {
-                    const double diff = xi[static_cast<std::size_t>(j)] -
-                                        cc[static_cast<std::size_t>(j)];
-                    dist += diff * diff;
-                }
-                if (dist < best_dist) {
-                    best_dist = dist;
-                    best_k = c;
-                }
-            }
-
-            if (best_k != labels_ptr[static_cast<std::size_t>(i)]) {
-                labels_ptr[static_cast<std::size_t>(i)] = best_k;
-                ++changed_points;
-            }
-        }
+        const std::uint64_t changed_points =
+            assign_clusters_omp(x, c_old_ptr, labels_ptr, n, d, k, cfg.threads);
         res.t_assign_ms += timer::elapsed_ms(assign_start, timer::now());
 
         // Phase 2: Concurrent writes into the shared sums/counts, then c_new and SSE on c_new
@@ -554,15 +529,8 @@ KMeansResult run_kmeans_omp_shared(const bin_io::MatrixData& matrix,
     shared(x, labels_ptr, c_new_ptr, n, d) reduction(+ : curr_sse) schedule(runtime)
         for (std::uint64_t i = 0ULL; i < n; ++i) {
             const std::uint64_t cid = labels_ptr[static_cast<std::size_t>(i)];
-            const double* xi = x + static_cast<std::size_t>(i * d);
-            const double* cc = c_new_ptr + static_cast<std::size_t>(cid * d);
-            double dist = 0.0;
-            for (std::uint64_t j = 0ULL; j < d; ++j) {
-                const double diff = xi[static_cast<std::size_t>(j)] -
-                                    cc[static_cast<std::size_t>(j)];
-                dist += diff * diff;
-            }
-            curr_sse += dist;
+            curr_sse += point_sq_dist(x + static_cast<std::size_t>(i * d),
+                                      c_new_ptr + static_cast<std::size_t>(cid * d), d);
         }
 
         c_old.swap(c_new);

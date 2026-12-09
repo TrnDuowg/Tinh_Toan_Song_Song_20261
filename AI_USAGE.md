@@ -158,6 +158,30 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Đọc lại `KeHoach_TheoDoi!I137:I138`, kiểm tra `git diff`, xác nhận `CR = 0`.
 - Commit/issue liên quan: Nhánh `duong` (đồng bộ `CONTRIBUTIONS.md` & `AI_USAGE.md`)
 
+### D13
+- Thời gian: 2026-12-09
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T18` trong `tests/test_kmeans.cpp` sau khi ghép `T16` (`init_kmeanspp`), `T17` (`write_sse_log`) và `T20` (`omp_critical`/`omp_atomic`).
+- Prompt hoặc tóm tắt prompt: Bổ sung kiểm thử tích hợp `KMeansPP` (tuần tự/song song, tách nhóm lệch, rơi về đều khi `total <= 0`, `N < threads`) và `write_sse_log` (`FixedIter`/`Tol`/ghi đè `trunc`/từ chối `NaN`), kèm rà soát chéo `code-reviewer` và `test-engineer`.
+- Kết quả: Hoàn thiện `tests/test_kmeans.cpp` (bỏ `TODO` cũ, đồng bộ phủ đủ 6 runner `seq`/`seq_simd`/`omp_*`) và ghi `AI_USAGE.md` (`D13`).
+- Phần đã sử dụng: Bộ kiểm thử `test_kmeanspp_integration`, `test_sse_log_integration`, oracle kiểm tra `Tol` (`prev_sse < 1.0`, `max_iter=2`, cụm `0` rỗng) và ánh xạ `kmeans_types.hpp`.
+- Chỉnh sửa của nhóm: Sau lần chạy đầu phát hiện kiểm tra `==` dưới lịch `Dynamic` lệch 1 vài ULP phép cộng thực nên tách kiểm tra tất định bitwise riêng cho `init_centroids(KMeansPP)` và giữ ngưỡng `< 1e-6` cho Lloyd; vá tiếp lỗi parser CSV (`stoull`/`stod`), rào chỉ số dưới `_GLIBCXX_DEBUG`, kiểm tra `NaN` không ghi đè tệp cũ và rà lại với `code-reviewer` đạt `Verdict: Ship`.
+- Kiểm chứng: Trên Win11 MSYS2 UCRT64: `mingw32-make -j4 seq seq_simd omp mpi debug`, `mingw32-make test` (`9/9` binary gồm `test_kmeans` và `test_kmeans_debug` `[PASS]`), `mingw32-make test_mpi` (`ranks=2, 4` `[PASS]`), `OMP_THREAD_LIMIT={1,2}` + `OMP_DYNAMIC=TRUE` `[PASS]`, `mingw32-make -n asan/test_asan` exit `0`, và `CR = 0`.
+- Commit/issue liên quan: Nhánh `duong` (`T18`)
+
+### D14
+- Thời gian: 2026-12-09
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T22`: rà soát race/`default(none)` và tái cấu trúc helper chung cho `kmeans_omp.cpp`, mở rộng ma trận kiểm thử `init_kmeanspp` song song & 4 biến thể K-means theo `FixedIter=20` / `Tol=1e-6`, và chuẩn bị CI `ASan`/`UBSan`.
+- Prompt hoặc tóm tắt prompt: Thiết kế kế hoạch `/plan`, chốt hướng tái cấu trúc `assign_clusters_omp` + đồng nhất `t_compute_ms` ở `seq`/`seq_simd`, mở rộng kiểm thử `p = 1..lõi vật lý..SMT` (`FixedIter=20`, `Tol=1e-6`, `OMP_THREAD_LIMIT={1,2}`), rà soát chéo bằng `code-reviewer` + `test-engineer`, đẩy lên `duong` chờ Linux CI.
+- Kết quả: Hoàn thành chỉnh sửa `src/kmeans/kmeans_omp.cpp`, `src/kmeans/kmeans_seq.cpp`, `src/kmeans/kmeans_seq_simd.cpp`, `tests/test_kmeans_base.cpp`, `tests/test_kmeans.cpp`, `.github/workflows/ci.yml` (`OMP_WAIT_POLICY: PASSIVE`) và ghi `AI_USAGE.md` (`D14`).
+- Phần đã sử dụng: Helper `point_sq_dist`/`assign_clusters_omp`, ma trận kiểm thử `test_fixed_iter_and_tol_equivalence` (`verify_omp_fixed_iter_equivalence`) và các ca biên `init_kmeanspp` song song (`dup`, `three_dup`, `two_groups`, `huge`).
+- Chỉnh sửa của nhóm: Kẹp `compute_ms` theo tổng thành phần trong `kmeans_seq.cpp`/`kmeans_seq_simd.cpp` để đồng nhất invariant timer nghiêm ngặt; tách ca hòa chính xác `m_exact_tie` khỏi ca khử thực nhạy thứ tự cộng `m_fp_tie`; thêm `empty_then_recaptured` dưới `N < threads` và đạt `Verdict: Ship` từ `code-reviewer`.
+- Kiểm chứng: Trên Win11 MSYS2 UCRT64: `CR=0` trên 6 file, `default(none)` trên 11/11 `#pragma omp parallel`, `-DTARGET_SEQ`/`-DTARGET_MPI -fsyntax-only` OK, `mingw32-make -j4 seq seq_simd omp mpi debug`, `mingw32-make test` (9/9 PASS), `mingw32-make test_mpi` (`ranks=2,4` PASS), `OMP_THREAD_LIMIT={1,2}` + `OMP_DYNAMIC=TRUE` PASS, `mingw32-make -n asan/test_asan` exit `0`; `test_asan` thực thi trên Linux CI.
+- Commit/issue liên quan: Nhánh `duong` (`T22`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1

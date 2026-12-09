@@ -75,7 +75,7 @@ Vì mọi điểm $i \in [0, N)$ đều có thể thuộc bất kỳ cụm $k \i
 
 | Biến thể | Dạng đồng bộ / Giao tiếp | Xử lý CW vào `sum[K*D]`, `count[K]` | Độ phức tạp giao tiếp / đồng bộ | Lưu lượng đọc `X` mỗi vòng |
 | :--- | :--- | :--- | :--- | :--- |
-| `omp_critical` | OpenMP `critical` | Khóa toàn cục quanh cập nhật cụm $\rightarrow$ tuần tự hóa hoàn toàn pha Update | $O(N \cdot D)$ lần tranh khóa toàn cục (`E07` rất dễ chạm trần `120s`) | $2 \times 8ND$ byte (2-pass) |
+| `omp_critical` | OpenMP `critical` | Khóa toàn cục quanh cập nhật cụm $\rightarrow$ tuần tự hóa hoàn toàn pha Update | $O(N)$ lần tranh khóa toàn cục, mỗi lần giữ khóa $O(D)$ phép cộng (tổng chi phí tuần tự hóa $O(N \cdot D)$, `E07` rất dễ chạm trần `120s`) | $2 \times 8ND$ byte (2-pass) |
 | `omp_atomic` | OpenMP `atomic` | Tách khóa ở mức từng phần tử `sum[k*D + j]` và `count[k]` | $O(N \cdot D)$ thao tác nguyên tử trên cache line chia sẻ (lệch cụm ở `E08` gây nghẽn nặng) | $2 \times 8ND$ byte (2-pass) |
 | `omp_thread_local` | OpenMP Private Buffer + Reduction | Mỗi luồng cộng vào `local_sums[t][K*D]`, `local_counts[t][K]` ở Pha 2, sau đó gộp song song theo cụm $k$ | $O(p \cdot K \cdot D)$ ở bước gộp cuối vòng | $2 \times 8ND$ byte (2-pass) |
 | `omp_fused_padded_simd` | OpenMP Private `alignas(64)` Buffer + SIMD | Gộp Pha 1 + tích lũy cục bộ vào bộ đệm căn lề 64B ngay trong 1 lần duyệt DRAM, kết hợp `#pragma omp simd` theo $D$ | $O(p \cdot K \cdot D)$ cuối vòng; triệt tiêu False Sharing | **$1 \times 8ND$ byte (1-pass)** |
