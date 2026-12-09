@@ -168,9 +168,12 @@ def build_child_env(variant: str, omp_env_mode: str, base_env: Dict[str, str]) -
     env = dict(base_env)
     if variant == "mpi":
         return env, "mpi", "mpi"
-    if variant.startswith("omp_") and omp_env_mode == "pin":
-        env["OMP_PROC_BIND"] = "close"
-        env["OMP_PLACES"] = "cores"
+    if omp_env_mode == "pin":
+        for stale_var in ("OMP_THREAD_LIMIT", "OMP_DYNAMIC", "OMP_WAIT_POLICY", "OMP_MAX_ACTIVE_LEVELS"):
+            env.pop(stale_var, None)
+        if variant.startswith("omp_"):
+            env["OMP_PROC_BIND"] = "close"
+            env["OMP_PLACES"] = "cores"
     proc_bind = env.get("OMP_PROC_BIND", "").strip() or "unset"
     places = env.get("OMP_PLACES", "").strip() or "unset"
     return env, proc_bind, places
@@ -1108,18 +1111,160 @@ def validate_prerequisites(repo_root: Path, cases: Sequence[BenchCase], env: Dic
         raise FileNotFoundError("; ".join(missing))
 
 
+def select_p_opt_from_e05(e05_raw_rows: Sequence[Dict[str, str]], physical_cores: int) -> int:
+    """Chooses p_opt (>1) from E05 omp_fused_padded_simd medians; prefers physical_cores within 3%."""
+    summary = build_a2_summary(e05_raw_rows)
+    candidates = [
+        r for r in summary
+        if r.get("exp_id") == "E05"
+        and r.get("status") == "OK"
+        and r.get("variant") == "omp_fused_padded_simd"
+        and int(r.get("threads") or 0) > 1
+        and r.get("t_compute_median_ms", "") != ""
+    ]
+    if not candidates:
+        return physical_cores
+    best = min(candidates, key=lambda r: (float(r["t_compute_median_ms"]), int(r["threads"])))
+    best_p = int(best["threads"])
+    best_ms = float(best["t_compute_median_ms"])
+    phys_row = next((r for r in candidates if int(r["threads"]) == physical_cores), None)
+    if phys_row is not None:
+        phys_ms = float(phys_row["t_compute_median_ms"])
+        if phys_ms > 0.0 and (phys_ms - best_ms) / phys_ms < 0.03:
+            return physical_cores
+    return best_p
+
+
+def filter_cases_by_variants(cases: Sequence[BenchCase], variants: Optional[Sequence[str]]) -> List[BenchCase]:
+    if not variants:
+        return list(cases)
+    allowed = set(variants)
+    return [c for c in cases if c.variant in allowed]
+
+
+def _run_case_batch(
+    cases: Sequence[BenchCase],
+    repo_root: Path,
+    machine_id: str,
+    args: argparse.Namespace,
+    env: Dict[str, str],
+    flags_by_target: Dict[str, str],
+    git_commit: str,
+    compiler: str,
+    sse_dir: Path,
+    tmp_dir: Path,
+    batch_tag: str,
+    bin_cache: Dict[Path, Tuple[str, int, int]],
+    used_sse_paths: set,
+    new_a1_rows: List[Dict[str, str]],
+    new_a2_rows: List[Dict[str, str]],
+) -> Tuple[int, List[BenchCase]]:
+    hard_errors = 0
+    timed_out_cases: List[BenchCase] = []
+    abort_on_timeout = getattr(args, "abort_case_on_timeout", True)
+
+    for case_idx, case in enumerate(cases):
+        target = variant_to_target(case.variant)
+        flags = flags_by_target.get(target, "")
+        child_env, proc_bind, places = build_child_env(case.variant, args.omp_env, env)
+        n_warm = args.warmup if case.warmup is None else case.warmup
+        n_meas = args.runs if case.runs is None else case.runs
+
+        dataset = ""
+        bin_sha = ""
+        eff_n = 0
+        eff_d = 0
+        if case.problem == "A2-KMeans":
+            inp = Path(case.input_path) if Path(case.input_path).is_absolute() else (repo_root / case.input_path)
+            dataset = inp.stem
+            if inp not in bin_cache:
+                bin_cache[inp] = sha256_and_dims(inp)
+            bin_sha, file_n, file_d = bin_cache[inp]
+            eff_n = case.limit_n if case.limit_n > 0 else file_n
+            eff_d = case.limit_d if case.limit_d > 0 else file_d
+
+        run_indices: List[Tuple[int, int]] = [(0, 1) for _ in range(n_warm)]
+        for r_idx in range(1, n_meas + 1):
+            run_indices.append((r_idx, 0))
+
+        case_timed_out = False
+        for seq_pos, (run_idx, is_warmup) in enumerate(run_indices):
+            if case_timed_out and abort_on_timeout:
+                ts = utc_now_iso()
+                if case.problem == "A1-Dot":
+                    new_a1_rows.append(make_a1_row(
+                        case, machine_id, proc_bind, places, run_idx, is_warmup,
+                        "TIMEOUT", None, git_commit, compiler, flags, ts,
+                    ))
+                else:
+                    new_a2_rows.append(make_a2_row(
+                        case, machine_id, dataset, bin_sha, proc_bind, places,
+                        run_idx, is_warmup, "TIMEOUT", None, git_commit, compiler,
+                        flags, ts, eff_n=eff_n, eff_d=eff_d,
+                    ))
+                continue
+
+            want_sse = (
+                case.problem == "A2-KMeans"
+                and is_warmup == 0
+                and (
+                    args.sse_log_mode == "all"
+                    or (args.sse_log_mode == "contract" and case.log_sse)
+                )
+            )
+            tmp_sse = (tmp_dir / f"sse_{batch_tag}_{case_idx}_{seq_pos}.csv") if want_sse else None
+            cmd = build_cli_command(repo_root, case, child_env, tmp_sse)
+            status, payload, diag = run_single_invocation(
+                cmd, child_env, case.problem, args.timeout, repo_root,
+            )
+            ts = utc_now_iso()
+            if status != "OK":
+                if status == "TIMEOUT":
+                    case_timed_out = True
+                    print(f"[TIMEOUT] {case.exp_id} {case.variant} p={case.threads} run={run_idx}: {diag}", file=sys.stderr)
+                else:
+                    hard_errors += 1
+                    print(f"[{status}] {case.exp_id} {case.variant} p={case.threads} run={run_idx}: {diag}", file=sys.stderr)
+
+            if case.problem == "A1-Dot":
+                new_a1_rows.append(make_a1_row(
+                    case, machine_id, proc_bind, places, run_idx, is_warmup,
+                    status, payload, git_commit, compiler, flags, ts,
+                ))
+            else:
+                if want_sse and status == "OK" and payload is not None and tmp_sse is not None and tmp_sse.is_file():
+                    dest_sse = allocate_sse_path(
+                        sse_dir, case, dataset, int(payload["threads"]), run_idx, used_sse_paths,
+                    )
+                    write_sse_with_metadata(tmp_sse, dest_sse, case, dataset, payload, run_idx)
+                new_a2_rows.append(make_a2_row(
+                    case, machine_id, dataset, bin_sha, proc_bind, places,
+                    run_idx, is_warmup, status, payload, git_commit, compiler,
+                    flags, ts, eff_n=eff_n, eff_d=eff_d,
+                ))
+        if case_timed_out:
+            timed_out_cases.append(case)
+    return hard_errors, timed_out_cases
+
+
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--machine-id", default=None, help="Machine identifier (e.g. a2_i5_13420h, a1_i7)")
     p.add_argument("--exp", nargs="+", choices=ALL_EXP_IDS, default=None, help="Experiment IDs to run")
     p.add_argument("--suite", choices=["a1", "a2", "smoke"], default=None, help="Preset experiment suite")
+    p.add_argument("--variants", nargs="+", default=None, help="Optional subset of variants to execute")
     p.add_argument("--out-dir", default="results", help="Output base directory (default: results)")
     p.add_argument("--runs", type=int, default=7, help="Measured runs per config (default: 7)")
     p.add_argument("--warmup", type=int, default=1, help="Warmup runs per config (default: 1)")
     p.add_argument("--timeout", type=float, default=120.0, help="Per-invocation timeout in seconds (default: 120)")
-    p.add_argument("--p-opt", type=int, default=None, help="Optimal thread count for E06-E15 (default: physical_cores)")
+    p.add_argument("--p-opt", default=None, help="Optimal thread count for E06-E15, or 'auto' from E05")
     p.add_argument("--threads-list", default="1,2,4,8,12", help="Comma-separated p sweep list")
     p.add_argument("--e07-max-iter", type=int, default=20, help="max_iter override for E07 (default: 20)")
+    p.add_argument("--e07-auto-fallback", action="store_true", help="Run 5-iter E07 fallback on timed-out variants")
+    p.add_argument("--e07-fallback-runs", type=int, default=5, help="Measured runs for E07 5-iter fallback (default: 5)")
+    p.add_argument("--no-abort-case-on-timeout", action="store_false", dest="abort_case_on_timeout",
+                   help="Continue running remaining trials of a case after a TIMEOUT")
+    p.set_defaults(abort_case_on_timeout=True)
     p.add_argument("--sse-log-mode", choices=["contract", "all", "off"], default="contract")
     p.add_argument("--omp-env", choices=["pin", "inherit"], default="pin")
     p.add_argument("--append", action="store_true", help="Preserve other exp_ids already in output CSVs")
@@ -1129,8 +1274,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
 
 
 def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
-    if args.runs < 0 or args.warmup < 0 or args.timeout <= 0.0:
-        raise ValueError("Require runs >= 0, warmup >= 0, timeout > 0")
+    if args.runs < 0 or args.warmup < 0 or args.timeout <= 0.0 or args.e07_fallback_runs < 1:
+        raise ValueError("Require runs >= 0, warmup >= 0, timeout > 0, e07_fallback_runs >= 1")
     threads_list = [int(x.strip()) for x in args.threads_list.split(",") if x.strip()]
     if not threads_list or any(p < 1 for p in threads_list):
         raise ValueError("Require positive integers in --threads-list")
@@ -1164,97 +1309,100 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
     else:
         raise ValueError("Specify --exp, --suite, or --metadata-only")
 
-    p_opt = args.p_opt if args.p_opt is not None else int(meta["physical_cores"])
+    auto_p_opt = str(args.p_opt).lower() == "auto" if args.p_opt is not None else False
+    if auto_p_opt:
+        if "E05" not in exp_ids:
+            raise ValueError("--p-opt auto requires E05 in --exp or --suite")
+        p_opt = int(meta["physical_cores"])
+    else:
+        p_opt = int(args.p_opt) if args.p_opt is not None else int(meta["physical_cores"])
     if p_opt < 1:
         raise ValueError("--p-opt must be >= 1")
-
-    cases = build_experiments(
-        exp_ids=exp_ids,
-        p_opt=p_opt,
-        threads_list=threads_list,
-        e07_max_iter=args.e07_max_iter,
-    )
-    if args.generate_missing_synth:
-        maybe_generate_synthetic(repo_root, cases, env)
-    validate_prerequisites(repo_root, cases, env)
 
     flags_by_target: Dict[str, str] = meta["flags_by_target"]  # type: ignore[assignment]
     git_commit = str(meta["git_commit"])
     compiler = str(meta["compiler"])
-
     bin_cache: Dict[Path, Tuple[str, int, int]] = {}
     new_a1_rows: List[Dict[str, str]] = []
     new_a2_rows: List[Dict[str, str]] = []
     used_sse_paths: set = set()
     hard_errors = 0
+    executed_cases: List[BenchCase] = []
 
     with tempfile.TemporaryDirectory(prefix="ttss_sse_") as tmp_dir_str:
         tmp_dir = Path(tmp_dir_str)
-        for case_idx, case in enumerate(cases):
-            target = variant_to_target(case.variant)
-            flags = flags_by_target.get(target, "")
-            child_env, proc_bind, places = build_child_env(case.variant, args.omp_env, env)
-            n_warm = args.warmup if case.warmup is None else case.warmup
-            n_meas = args.runs if case.runs is None else case.runs
+        if auto_p_opt:
+            e05_cases = filter_cases_by_variants(
+                build_experiments(exp_ids=["E05"], p_opt=p_opt, threads_list=threads_list, e07_max_iter=args.e07_max_iter),
+                args.variants,
+            )
+            rest_exp_ids = [e for e in exp_ids if e != "E05"]
+            rest_preview = filter_cases_by_variants(
+                build_experiments(exp_ids=rest_exp_ids, p_opt=p_opt, threads_list=threads_list, e07_max_iter=args.e07_max_iter),
+                args.variants,
+            )
+            if args.generate_missing_synth:
+                maybe_generate_synthetic(repo_root, e05_cases + rest_preview, env)
+            validate_prerequisites(repo_root, e05_cases + rest_preview, env)
 
-            dataset = ""
-            bin_sha = ""
-            eff_n = 0
-            eff_d = 0
-            if case.problem == "A2-KMeans":
-                inp = Path(case.input_path) if Path(case.input_path).is_absolute() else (repo_root / case.input_path)
-                dataset = inp.stem
-                if inp not in bin_cache:
-                    bin_cache[inp] = sha256_and_dims(inp)
-                bin_sha, file_n, file_d = bin_cache[inp]
-                eff_n = case.limit_n if case.limit_n > 0 else file_n
-                eff_d = case.limit_d if case.limit_d > 0 else file_d
+            errs_05, _ = _run_case_batch(
+                e05_cases, repo_root, machine_id, args, env, flags_by_target,
+                git_commit, compiler, sse_dir, tmp_dir, "e05",
+                bin_cache, used_sse_paths, new_a1_rows, new_a2_rows,
+            )
+            hard_errors += errs_05
+            executed_cases.extend(e05_cases)
+            p_opt = select_p_opt_from_e05(new_a2_rows, int(meta["physical_cores"]))
+            print(f"[INFO] Auto-selected p_opt={p_opt} from E05", file=sys.stderr)
+            phase2_cases = filter_cases_by_variants(
+                build_experiments(exp_ids=rest_exp_ids, p_opt=p_opt, threads_list=threads_list, e07_max_iter=args.e07_max_iter),
+                args.variants,
+            )
+        else:
+            phase2_cases = filter_cases_by_variants(
+                build_experiments(exp_ids=exp_ids, p_opt=p_opt, threads_list=threads_list, e07_max_iter=args.e07_max_iter),
+                args.variants,
+            )
+            if args.generate_missing_synth:
+                maybe_generate_synthetic(repo_root, phase2_cases, env)
+            validate_prerequisites(repo_root, phase2_cases, env)
 
-            run_indices: List[Tuple[int, int]] = [(0, 1) for _ in range(n_warm)]
-            for r_idx in range(1, n_meas + 1):
-                run_indices.append((r_idx, 0))
+        if phase2_cases:
+            errs_p2, to_cases = _run_case_batch(
+                phase2_cases, repo_root, machine_id, args, env, flags_by_target,
+                git_commit, compiler, sse_dir, tmp_dir, "main",
+                bin_cache, used_sse_paths, new_a1_rows, new_a2_rows,
+            )
+            hard_errors += errs_p2
+            executed_cases.extend(phase2_cases)
+        else:
+            to_cases = []
 
-            for seq_pos, (run_idx, is_warmup) in enumerate(run_indices):
-                want_sse = (
-                    case.problem == "A2-KMeans"
-                    and is_warmup == 0
-                    and (
-                        args.sse_log_mode == "all"
-                        or (args.sse_log_mode == "contract" and case.log_sse)
-                    )
-                )
-                tmp_sse = (tmp_dir / f"sse_{case_idx}_{seq_pos}.csv") if want_sse else None
-                cmd = build_cli_command(repo_root, case, child_env, tmp_sse)
-                status, payload, diag = run_single_invocation(
-                    cmd, child_env, case.problem, args.timeout, repo_root,
-                )
-                ts = utc_now_iso()
-                if status != "OK":
-                    if status == "TIMEOUT":
-                        print(f"[TIMEOUT] {case.exp_id} {case.variant} p={case.threads} run={run_idx}: {diag}", file=sys.stderr)
-                    else:
-                        hard_errors += 1
-                        print(f"[{status}] {case.exp_id} {case.variant} p={case.threads} run={run_idx}: {diag}", file=sys.stderr)
-
-                if case.problem == "A1-Dot":
-                    new_a1_rows.append(make_a1_row(
-                        case, machine_id, proc_bind, places, run_idx, is_warmup,
-                        status, payload, git_commit, compiler, flags, ts,
+        e07_to = [c for c in to_cases if c.exp_id == "E07" and c.max_iter > 5]
+        if getattr(args, "e07_auto_fallback", False) and e07_to:
+            fb_runs = max(5, args.e07_fallback_runs)
+            fb_cases: List[BenchCase] = []
+            if not any(c.exp_id == "E07" and c.variant == "seq" and c.max_iter == 5 for c in phase2_cases):
+                fb_cases.append(BenchCase(
+                    problem="A2-KMeans", exp_id="E07", variant="seq",
+                    input_path=e07_to[0].input_path, max_iter=5, threads=1,
+                    runs=fb_runs, warmup=max(1, args.warmup),
+                ))
+            for tc in e07_to:
+                if tc.variant != "seq":
+                    fb_cases.append(dataclasses.replace(
+                        tc, max_iter=5, runs=fb_runs, warmup=max(1, args.warmup),
                     ))
-                else:
-                    if want_sse and status == "OK" and payload is not None and tmp_sse is not None and tmp_sse.is_file():
-                        dest_sse = allocate_sse_path(
-                            sse_dir, case, dataset, int(payload["threads"]), run_idx, used_sse_paths,
-                        )
-                        write_sse_with_metadata(tmp_sse, dest_sse, case, dataset, payload, run_idx)
-                    new_a2_rows.append(make_a2_row(
-                        case, machine_id, dataset, bin_sha, proc_bind, places,
-                        run_idx, is_warmup, status, payload, git_commit, compiler,
-                        flags, ts, eff_n=eff_n, eff_d=eff_d,
-                    ))
+            errs_fb, _ = _run_case_batch(
+                fb_cases, repo_root, machine_id, args, env, flags_by_target,
+                git_commit, compiler, sse_dir, tmp_dir, "e07fb",
+                bin_cache, used_sse_paths, new_a1_rows, new_a2_rows,
+            )
+            hard_errors += errs_fb
+            executed_cases.extend(fb_cases)
 
     ran_exp_set = set(exp_ids)
-    if any(c.problem == "A1-Dot" for c in cases):
+    if any(c.problem == "A1-Dot" for c in executed_cases):
         a1_raw_path = raw_dir / "a1_dot_runs.csv"
         prior = read_existing_csv(a1_raw_path, ran_exp_set) if args.append else []
         all_a1 = prior + new_a1_rows
@@ -1262,7 +1410,7 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
         write_csv_rows(summary_dir / "a1_summary.csv", A1_SUMMARY_COLUMNS, build_a1_summary(all_a1))
         print(f"[OK] Wrote {len(new_a1_rows)} A1 rows -> {a1_raw_path}")
 
-    if any(c.problem == "A2-KMeans" for c in cases):
+    if any(c.problem == "A2-KMeans" for c in executed_cases):
         a2_raw_path = raw_dir / "a2_kmeans_runs.csv"
         prior = read_existing_csv(a2_raw_path, ran_exp_set) if args.append else []
         all_a2 = prior + new_a2_rows

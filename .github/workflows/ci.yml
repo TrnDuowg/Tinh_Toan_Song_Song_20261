@@ -55,7 +55,7 @@ jobs:
               if p.is_file() and b"\r" in p.read_bytes():
                   bad.append(str(p))
 
-          for folder in ("src", "tests", "scripts", "docs", ".github"):
+          for folder in ("src", "tests", "scripts", "docs", "results", ".github"):
               base = pathlib.Path(folder)
               if not base.exists():
                   continue

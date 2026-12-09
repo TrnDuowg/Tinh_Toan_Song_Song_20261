@@ -477,15 +477,25 @@ class RunBenchmarksUnitTest(unittest.TestCase):
             self.assertEqual(rb.probe_git_commit(REPO_ROOT), "unknown")
 
     def test_child_env_and_windows_msys2_path(self) -> None:
-        clean_base = {"PATH": os.environ.get("PATH", "")}
-        _, b_omp, p_omp = rb.build_child_env("omp_thread_local", "pin", clean_base)
+        clean_base = {
+            "PATH": os.environ.get("PATH", ""),
+            "OMP_THREAD_LIMIT": "2",
+            "OMP_DYNAMIC": "TRUE",
+            "OMP_WAIT_POLICY": "PASSIVE",
+            "OMP_MAX_ACTIVE_LEVELS": "1",
+        }
+        env_omp, b_omp, p_omp = rb.build_child_env("omp_thread_local", "pin", clean_base)
         self.assertEqual((b_omp, p_omp), ("close", "cores"))
+        for stale in ("OMP_THREAD_LIMIT", "OMP_DYNAMIC", "OMP_WAIT_POLICY", "OMP_MAX_ACTIVE_LEVELS"):
+            self.assertNotIn(stale, env_omp)
 
-        _, b_inh, p_inh = rb.build_child_env("omp_thread_local", "inherit", clean_base)
+        env_inh, b_inh, p_inh = rb.build_child_env("omp_thread_local", "inherit", clean_base)
         self.assertEqual((b_inh, p_inh), ("unset", "unset"))
+        self.assertEqual(env_inh.get("OMP_THREAD_LIMIT"), "2")
 
-        _, b_seq, p_seq = rb.build_child_env("seq", "pin", clean_base)
+        env_seq, b_seq, p_seq = rb.build_child_env("seq", "pin", clean_base)
         self.assertEqual((b_seq, p_seq), ("unset", "unset"))
+        self.assertNotIn("OMP_THREAD_LIMIT", env_seq)
 
         _, b_mpi, p_mpi = rb.build_child_env("mpi", "pin", clean_base)
         self.assertEqual((b_mpi, p_mpi), ("mpi", "mpi"))
@@ -739,6 +749,94 @@ class RunBenchmarksUnitTest(unittest.TestCase):
             with mock.patch.object(rb, "build_experiments", return_value=[case_seq]), \
                  mock.patch.object(rb, "run_single_invocation", return_value=("ERROR_2", None, "err")):
                 self.assertEqual(rb.main(["--machine-id", "box", "--exp", "E09", "--out-dir", str(out_dir), "--runs", "1", "--warmup", "0", "--p-opt", "2"]), 1)
+
+    def test_select_p_opt_from_e05_threshold_and_fallback(self) -> None:
+        def make_e05(threads: int, tc: float) -> dict:
+            return {
+                "exp_id": "E05", "machine_id": "m", "dataset": "ds", "variant": "omp_fused_padded_simd",
+                "init_method": "forgy", "init_parallel": "0", "mode": "fixed_iter", "max_iter": "20",
+                "tol": "1e-6", "schedule": "static", "chunk": "0", "n": "1000", "d": "12", "k": "32",
+                "threads": str(threads), "is_warmup": "0", "status": "OK",
+                "t_io_ms": "1", "t_init_ms": "1", "t_assign_ms": "1", "t_update_ms": "1",
+                "t_comm_ms": "0", "t_compute_ms": str(tc), "ms_per_iter": str(tc / 20.0),
+                "iters_done": "20", "final_sse": "10", "peak_rss_bytes": "1048576",
+            }
+
+        # < 3% improvement from p=12 -> prefer physical_cores (8).
+        self.assertEqual(rb.select_p_opt_from_e05([make_e05(8, 100.0), make_e05(12, 98.5)], 8), 8)
+        # >= 3% improvement from p=12 -> pick 12.
+        self.assertEqual(rb.select_p_opt_from_e05([make_e05(8, 100.0), make_e05(12, 95.0)], 8), 12)
+        # < 3% gap check ignores non-better candidates; p=4 much faster -> pick 4.
+        self.assertEqual(rb.select_p_opt_from_e05([make_e05(4, 80.0), make_e05(8, 100.0)], 8), 4)
+        # No candidates -> fallback physical_cores.
+        self.assertEqual(rb.select_p_opt_from_e05([], 8), 8)
+
+    def test_auto_p_opt_early_timeout_abort_and_e07_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "results"
+            e05_cases = [
+                rb.BenchCase(problem="A2-KMeans", exp_id="E05", variant="seq", input_path=str(SAMPLE_BIN), max_iter=20, threads=1),
+                rb.BenchCase(problem="A2-KMeans", exp_id="E05", variant="omp_fused_padded_simd", input_path=str(SAMPLE_BIN), max_iter=20, threads=4),
+                rb.BenchCase(problem="A2-KMeans", exp_id="E05", variant="omp_fused_padded_simd", input_path=str(SAMPLE_BIN), max_iter=20, threads=8),
+            ]
+            call_log: list = []
+
+            def fake_build(exp_ids, p_opt, threads_list, e07_max_iter=20):
+                if exp_ids == ["E05"]:
+                    return e05_cases
+                out = []
+                for eid in exp_ids:
+                    if eid == "E07":
+                        out.append(rb.BenchCase(problem="A2-KMeans", exp_id="E07", variant="seq", input_path=str(SAMPLE_BIN), max_iter=e07_max_iter, threads=1))
+                        out.append(rb.BenchCase(problem="A2-KMeans", exp_id="E07", variant="omp_critical", input_path=str(SAMPLE_BIN), max_iter=e07_max_iter, threads=p_opt))
+                return out
+
+            def fake_invoke(cmd, env, expected_problem, timeout_sec, cwd):
+                variant = cmd[cmd.index("--variant") + 1]
+                threads = int(cmd[cmd.index("--threads") + 1])
+                max_iter = int(cmd[cmd.index("--max-iter") + 1])
+                call_log.append((variant, threads, max_iter))
+                if variant == "omp_critical" and max_iter == 20:
+                    return "TIMEOUT", None, "exceeded"
+                tc = 100.0 if variant == "seq" else (20.0 if threads == 4 else 10.0)
+                if variant == "omp_critical":
+                    tc = 40.0
+                return "OK", {
+                    "problem": "A2-KMeans", "n": 2000, "d": 12, "threads": threads,
+                    "iters_done": max_iter, "converged": False, "t_io_ms": 1.0,
+                    "t_init_ms": 1.0, "t_assign_ms": tc * 0.8, "t_update_ms": tc * 0.2,
+                    "t_comm_ms": 0.0, "t_compute_ms": tc, "t_total_ms": tc + 2.0,
+                    "ms_per_iter": tc / max_iter, "final_sse": 500.0, "peak_rss_bytes": 1048576,
+                }, ""
+
+            with mock.patch.object(rb, "build_experiments", side_effect=fake_build), \
+                 mock.patch.object(rb, "validate_prerequisites"), \
+                 mock.patch.object(rb, "sha256_and_dims", return_value=("deadbeef", 2000, 12)), \
+                 mock.patch.object(rb, "collect_machine_metadata", return_value={
+                     "machine_id": "box", "os": "win", "cpu_model": "i5", "physical_cores": 8,
+                     "logical_threads": 12, "ram_gb": 16.0, "compiler": "g++", "openmp_macro": "202111",
+                     "flags_by_target": {"seq": "-O3", "omp": "-O3 -fopenmp"},
+                     "python_version": "3.14", "git_commit": "abc1234", "captured_at_utc": "2026-12-09T00:00:00Z",
+                 }), \
+                 mock.patch.object(rb, "run_single_invocation", side_effect=fake_invoke):
+                rc = rb.main([
+                    "--machine-id", "box", "--exp", "E05", "E07", "--p-opt", "auto",
+                    "--runs", "2", "--warmup", "1", "--e07-auto-fallback", "--e07-fallback-runs", "5",
+                    "--out-dir", str(out_dir),
+                ])
+            self.assertEqual(rc, 0)
+            # omp_critical @ 20-iter timed out on warmup (called once, not 3 times), then fallback ran 5-iter (1+5=6 calls).
+            self.assertEqual(call_log.count(("omp_critical", 8, 20)), 1)
+            self.assertEqual(call_log.count(("omp_critical", 8, 5)), 6)
+            self.assertEqual(call_log.count(("seq", 1, 5)), 6)
+
+            with (out_dir / "summary" / "a2_summary.csv").open("r", encoding="utf-8", newline="") as f:
+                srows = list(csv.DictReader(f))
+            crit_20 = [r for r in srows if r["exp_id"] == "E07" and r["variant"] == "omp_critical" and r["max_iter"] == "20"][0]
+            crit_5 = [r for r in srows if r["exp_id"] == "E07" and r["variant"] == "omp_critical" and r["max_iter"] == "5"][0]
+            self.assertEqual((crit_20["status"], crit_20["num_runs"]), ("TIMEOUT", "0"))
+            self.assertEqual((crit_5["status"], crit_5["num_runs"]), ("OK", "5"))
+            self.assertNotEqual(crit_5["speedup_vs_seq_median"], "")
 
 
 if __name__ == "__main__":
