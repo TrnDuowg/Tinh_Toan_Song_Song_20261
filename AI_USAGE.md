@@ -158,6 +158,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Đọc lại `KeHoach_TheoDoi!I137:I138`, kiểm tra `git diff`, xác nhận `CR = 0`.
 - Commit/issue liên quan: Nhánh `duong` (đồng bộ `CONTRIBUTIONS.md` & `AI_USAGE.md`)
 
+### D13
+- Thời gian: 2026-12-09
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T18` trong `tests/test_kmeans.cpp` sau khi ghép `T16` (`init_kmeanspp`), `T17` (`write_sse_log`) và `T20` (`omp_critical`/`omp_atomic`).
+- Prompt hoặc tóm tắt prompt: Bổ sung kiểm thử tích hợp `KMeansPP` (tuần tự/song song, tách nhóm lệch, rơi về đều khi `total <= 0`, `N < threads`) và `write_sse_log` (`FixedIter`/`Tol`/ghi đè `trunc`/từ chối `NaN`), kèm rà soát chéo `code-reviewer` và `test-engineer`.
+- Kết quả: Hoàn thiện `tests/test_kmeans.cpp` (bỏ `TODO` cũ, đồng bộ phủ đủ 6 runner `seq`/`seq_simd`/`omp_*`) và ghi `AI_USAGE.md` (`D13`).
+- Phần đã sử dụng: Bộ kiểm thử `test_kmeanspp_integration`, `test_sse_log_integration`, oracle kiểm tra `Tol` (`prev_sse < 1.0`, `max_iter=2`, cụm `0` rỗng) và ánh xạ `kmeans_types.hpp`.
+- Chỉnh sửa của nhóm: Sau lần chạy đầu phát hiện kiểm tra `==` dưới lịch `Dynamic` lệch 1 vài ULP phép cộng thực nên tách kiểm tra tất định bitwise riêng cho `init_centroids(KMeansPP)` và giữ ngưỡng `< 1e-6` cho Lloyd; vá tiếp lỗi parser CSV (`stoull`/`stod`), rào chỉ số dưới `_GLIBCXX_DEBUG`, kiểm tra `NaN` không ghi đè tệp cũ và rà lại với `code-reviewer` đạt `Verdict: Ship`.
+- Kiểm chứng: Trên Win11 MSYS2 UCRT64: `mingw32-make -j4 seq seq_simd omp mpi debug`, `mingw32-make test` (`9/9` binary gồm `test_kmeans` và `test_kmeans_debug` `[PASS]`), `mingw32-make test_mpi` (`ranks=2, 4` `[PASS]`), `OMP_THREAD_LIMIT={1,2}` + `OMP_DYNAMIC=TRUE` `[PASS]`, `mingw32-make -n asan/test_asan` exit `0`, và `CR = 0`.
+- Commit/issue liên quan: Nhánh `duong` (`T18`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1

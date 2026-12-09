@@ -1,19 +1,28 @@
 // Integration & contract tests for Bài A2 K-means (docs/interface_contract.md §4.2).
 // Compiled with -fopenmp; seq and seq_simd objects are linked with isolated compiler flags.
-// Covers seq, seq_simd, init_forgy, omp_critical, omp_atomic, omp_thread_local, and
-// omp_fused_padded_simd.
+// Covers seq, seq_simd, init_forgy, init_kmeanspp, write_sse_log, omp_critical, omp_atomic,
+// omp_thread_local, and omp_fused_padded_simd.
 
 #include "common/bin_io.hpp"
 #include "kmeans/kmeans_variants.hpp"
+#include "kmeans/sse_log.hpp"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
+#include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -132,6 +141,8 @@ void check_common_invariants(const ttss_kmeans::KMeansResult& res,
                 CHECK_MSG(std::isfinite(res.history[idx].sse) && res.history[idx].sse >= 0.0,
                           tag + ": history SSE finite");
                 CHECK_MSG(res.history[idx].iter_ms >= 0.0, tag + ": iter_ms >= 0");
+                CHECK_MSG(res.history[idx].changed_points <= expected_n,
+                          tag + ": changed_points exceeds N");
                 if (idx > 0U) {
                     const double prev = res.history[idx - 1U].sse;
                     const double curr = res.history[idx].sse;
@@ -160,6 +171,7 @@ void verify_oracle_labels_centroids_sse(const bin_io::MatrixData& m,
     std::vector<std::uint64_t> counts(static_cast<std::size_t>(k), 0ULL);
     double recomputed_sse = 0.0;
 
+    bool label_mismatch_reported = false;
     for (std::uint64_t i = 0ULL; i < n; ++i) {
         const std::uint64_t cid = res.labels[static_cast<std::size_t>(i)];
         if (cid >= k) {
@@ -178,7 +190,7 @@ void verify_oracle_labels_centroids_sse(const bin_io::MatrixData& m,
         }
         recomputed_sse += dist;
 
-        if (check_fixed_point_labels) {
+        if (check_fixed_point_labels && !label_mismatch_reported) {
             double best_dist = std::numeric_limits<double>::infinity();
             std::uint64_t best_k = 0ULL;
             for (std::uint64_t c = 0ULL; c < k; ++c) {
@@ -196,7 +208,7 @@ void verify_oracle_labels_centroids_sse(const bin_io::MatrixData& m,
             }
             if (best_k != cid) {
                 fail_msg("best_k == cid", __LINE__, tag + ": fixed-point label mismatch");
-                break;
+                label_mismatch_reported = true;
             }
         }
     }
@@ -274,6 +286,13 @@ using RunnerFn = ttss_kmeans::KMeansResult (*)(const bin_io::MatrixData&,
                                               const ttss_kmeans::KMeansConfig&,
                                               const std::vector<double>*);
 
+constexpr std::array<ttss_kmeans::KMeansVariant, 4> kOmpVariants = {
+    ttss_kmeans::KMeansVariant::OmpCritical,
+    ttss_kmeans::KMeansVariant::OmpAtomic,
+    ttss_kmeans::KMeansVariant::OmpThreadLocal,
+    ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd,
+};
+
 struct RunnerSpec {
     const char* name;
     RunnerFn fn;
@@ -282,6 +301,23 @@ struct RunnerSpec {
     ttss_kmeans::OmpScheduleKind schedule;
     int chunk;
 };
+
+std::vector<RunnerSpec> make_single_runners() {
+    return {
+        {"seq", ttss_kmeans::run_kmeans_seq, ttss_kmeans::KMeansVariant::Seq, 1,
+         ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"seq_simd", ttss_kmeans::run_kmeans_seq_simd, ttss_kmeans::KMeansVariant::SeqSimd, 1,
+         ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_critical", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpCritical, 4,
+         ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_atomic", ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpAtomic, 4,
+         ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_thread_local", ttss_kmeans::run_kmeans_omp,
+         ttss_kmeans::KMeansVariant::OmpThreadLocal, 4, ttss_kmeans::OmpScheduleKind::Static, 0},
+        {"omp_fused_padded_simd", ttss_kmeans::run_kmeans_omp,
+         ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd, 4, ttss_kmeans::OmpScheduleKind::Static, 0},
+    };
+}
 
 void verify_runner_contract(const RunnerSpec& spec) {
     const std::string tag_base = std::string(spec.name) + " p=" + std::to_string(spec.threads);
@@ -328,10 +364,12 @@ void verify_runner_contract(const RunnerSpec& spec) {
         CHECK_MSG(res_tol.labels == std::vector<std::uint64_t>({0, 0, 0, 1, 1, 1}),
                   tag_base + ": well_sep_tol labels");
         // Iter 1 SSE must already be evaluated against updated centroids c_new (28/3), not c_old (18).
-        CHECK_MSG(rel_close(res_tol.history[0].sse, 28.0 / 3.0),
-                  tag_base + ": well_sep_tol iter 1 SSE evaluated on c_new");
-        CHECK_MSG(res_tol.history[1].changed_points == 0ULL,
-                  tag_base + ": well_sep_tol iter 2 changed_points==0");
+        if (res_tol.history.size() >= 2U) {
+            CHECK_MSG(rel_close(res_tol.history[0].sse, 28.0 / 3.0),
+                      tag_base + ": well_sep_tol iter 1 SSE evaluated on c_new");
+            CHECK_MSG(res_tol.history[1].changed_points == 0ULL,
+                      tag_base + ": well_sep_tol iter 2 changed_points==0");
+        }
         CHECK_MSG(rel_close(res_tol.final_sse, 28.0 / 3.0),
                   tag_base + ": well_sep_tol SSE");
 
@@ -359,7 +397,7 @@ void verify_runner_contract(const RunnerSpec& spec) {
                   tag_base + ": nolog_tol converges without history buffer");
     }
 
-    // 2. Strict tie-breaking (<) + empty cluster preservation
+    // 2. Strict tie-breaking (<) + empty cluster preservation (including cluster 0 empty)
     {
         const auto m = make_matrix(2ULL, 1ULL, {1.0, 1.0});
         const std::vector<double> tie_c = {0.0, 2.0};
@@ -369,9 +407,25 @@ void verify_runner_contract(const RunnerSpec& spec) {
         verify_oracle_labels_centroids_sse(m, res, false, tag_base + " tie");
         CHECK_MSG(res.labels == std::vector<std::uint64_t>({0ULL, 0ULL}),
                   tag_base + ": tie selects smallest k=0");
-        CHECK_MSG(rel_close(res.centroids[0], 1.0), tag_base + ": cluster 0 updated");
-        CHECK_MSG(rel_close(res.centroids[1], 2.0), tag_base + ": empty cluster preserved");
+        if (res.centroids.size() >= 2U) {
+            CHECK_MSG(rel_close(res.centroids[0], 1.0), tag_base + ": cluster 0 updated");
+            CHECK_MSG(rel_close(res.centroids[1], 2.0), tag_base + ": empty cluster 1 preserved");
+        }
         CHECK_MSG(rel_close(res.final_sse, 0.0), tag_base + ": tie SSE == 0");
+
+        const auto m_c0 = make_matrix(2ULL, 1ULL, {5.0, 5.0});
+        const std::vector<double> init_c0 = {100.0, 4.0};
+        const auto res_c0 = spec.fn(m_c0, cfg, &init_c0);
+        check_common_invariants(res_c0, 2ULL, 1ULL, 2ULL, true, strict_timer, tag_base + " empty_c0");
+        verify_oracle_labels_centroids_sse(m_c0, res_c0, false, tag_base + " empty_c0");
+        CHECK_MSG(res_c0.labels == std::vector<std::uint64_t>({1ULL, 1ULL}),
+                  tag_base + ": all points assigned to cluster 1");
+        if (res_c0.centroids.size() >= 2U) {
+            CHECK_MSG(rel_close(res_c0.centroids[0], 100.0),
+                      tag_base + ": empty cluster 0 preserved");
+            CHECK_MSG(rel_close(res_c0.centroids[1], 5.0),
+                      tag_base + ": cluster 1 updated");
+        }
     }
 
     // 3. K == 1 boundary
@@ -387,8 +441,10 @@ void verify_runner_contract(const RunnerSpec& spec) {
         check_common_invariants(res, 4ULL, 2ULL, 1ULL, true, strict_timer, tag_base + " k1");
         verify_oracle_labels_centroids_sse(m, res, true, tag_base + " k1");
         CHECK_MSG(res.converged == true && res.iters_done == 2U, tag_base + ": k1 converged");
-        CHECK_MSG(rel_close(res.centroids[0], 1.0) && rel_close(res.centroids[1], 2.0),
-                  tag_base + ": k1 centroid");
+        if (res.centroids.size() >= 2U) {
+            CHECK_MSG(rel_close(res.centroids[0], 1.0) && rel_close(res.centroids[1], 2.0),
+                      tag_base + ": k1 centroid");
+        }
         CHECK_MSG(rel_close(res.final_sse, 20.0), tag_base + ": k1 SSE");
     }
 
@@ -437,8 +493,10 @@ void verify_runner_contract(const RunnerSpec& spec) {
         verify_oracle_labels_centroids_sse(m2, res_stop, false, tag_base + " tol_rel_stop");
         CHECK_MSG(res_stop.converged == true && res_stop.iters_done == 2U,
                   tag_base + ": tol rel stop at iter 2");
-        CHECK_MSG(res_stop.history[1].changed_points == 1ULL,
-                  tag_base + ": tol rel stop changed_points==1");
+        if (res_stop.history.size() >= 2U) {
+            CHECK_MSG(res_stop.history[1].changed_points == 1ULL,
+                      tag_base + ": tol rel stop changed_points==1");
+        }
 
         // Relative SSE drop check also works when history recording is off.
         auto cfg_stop_nolog = cfg_stop;
@@ -456,6 +514,35 @@ void verify_runner_contract(const RunnerSpec& spec) {
         verify_oracle_labels_centroids_sse(m2, res_zero_tol, true, tag_base + " tol_zero");
         CHECK_MSG(res_zero_tol.converged == true && res_zero_tol.iters_done == 3U,
                   tag_base + ": tol=0 stops when changed_points==0");
+
+        // Tol with max_iter=2 stops on cap (not converged) when points still move, and
+        // prev_sse < 1.0 uses denominator max(1.0, prev_sse) == 1.0.
+        const auto m_cap = make_matrix(6ULL, 1ULL, {0.0, 2.0, 4.0, 6.0, 8.0, 10.0});
+        const std::vector<double> c0_cap = {0.0, 2.0};
+        auto cfg_cap = make_cfg(2ULL, ttss_kmeans::KMeansRunMode::Tol, 2U);
+        cfg_cap.tol = 1e-6;
+        const auto res_cap = spec.fn(m_cap, cfg_cap, &c0_cap);
+        check_common_invariants(res_cap, 6ULL, 1ULL, 2ULL, true, strict_timer, tag_base + " tol_cap2");
+        verify_oracle_labels_centroids_sse(m_cap, res_cap, false, tag_base + " tol_cap2");
+        CHECK_MSG(res_cap.iters_done == 2U && !res_cap.converged,
+                  tag_base + ": tol max_iter=2 stops without convergence");
+
+        const auto m_small_sse = make_matrix(6ULL, 1ULL, {0.0, 0.02, 0.04, 0.06, 0.08, 0.10});
+        const std::vector<double> c0_small_sse = {0.0, 0.02};
+        auto cfg_small_sse = make_cfg(2ULL, ttss_kmeans::KMeansRunMode::Tol, 20U);
+        cfg_small_sse.tol = 0.01;
+        const auto res_small_sse = spec.fn(m_small_sse, cfg_small_sse, &c0_small_sse);
+        check_common_invariants(res_small_sse, 6ULL, 1ULL, 2ULL, true, strict_timer,
+                                tag_base + " tol_prev_sse_lt_1");
+        verify_oracle_labels_centroids_sse(m_small_sse, res_small_sse, false,
+                                           tag_base + " tol_prev_sse_lt_1");
+        CHECK_MSG(res_small_sse.converged && res_small_sse.iters_done == 2U,
+                  tag_base + ": tol prev_sse < 1 uses max(1.0, prev_sse)");
+        if (res_small_sse.history.size() >= 2U) {
+            CHECK_MSG(res_small_sse.history[0].sse < 1.0 &&
+                          res_small_sse.history[1].changed_points > 0ULL,
+                      tag_base + ": tol prev_sse < 1 stops while changed_points > 0");
+        }
     }
 
     // 6. Minimal N=1, D=1, K=1 and duplicate identical points with empty clusters
@@ -466,7 +553,9 @@ void verify_runner_contract(const RunnerSpec& spec) {
         check_common_invariants(res_min, 1ULL, 1ULL, 1ULL, true, strict_timer, tag_base + " min_1x1");
         verify_oracle_labels_centroids_sse(m_min, res_min, true, tag_base + " min_1x1");
         CHECK_MSG(res_min.converged && res_min.iters_done == 2U, tag_base + ": min_1x1 converged");
-        CHECK_MSG(rel_close(res_min.centroids[0], 7.5), tag_base + ": min_1x1 centroid");
+        if (!res_min.centroids.empty()) {
+            CHECK_MSG(rel_close(res_min.centroids[0], 7.5), tag_base + ": min_1x1 centroid");
+        }
         CHECK_MSG(rel_close(res_min.final_sse, 0.0), tag_base + ": min_1x1 SSE");
 
         const auto m_dup = make_matrix(10ULL, 2ULL, {
@@ -481,8 +570,11 @@ void verify_runner_contract(const RunnerSpec& spec) {
         CHECK_MSG(res_dup.converged && res_dup.iters_done == 2U, tag_base + ": dup_pts converged");
         CHECK_MSG(res_dup.labels == std::vector<std::uint64_t>(10U, 0ULL),
                   tag_base + ": dup_pts all in cluster 0");
-        CHECK_MSG(rel_close(res_dup.centroids[2], 9.0) && rel_close(res_dup.centroids[5], 2.0),
-                  tag_base + ": dup_pts empty centroids preserved");
+        if (res_dup.centroids.size() >= 6U) {
+            CHECK_MSG(rel_close(res_dup.centroids[2], 9.0) &&
+                          rel_close(res_dup.centroids[5], 2.0),
+                      tag_base + ": dup_pts empty centroids preserved");
+        }
         CHECK_MSG(rel_close(res_dup.final_sse, 0.0), tag_base + ": dup_pts SSE==0");
     }
 
@@ -510,10 +602,15 @@ void verify_runner_contract(const RunnerSpec& spec) {
         verify_oracle_labels_centroids_sse(m_mid, res_mid, true, tag_base + " mid_empty");
         CHECK_MSG(res_mid.converged == true, tag_base + ": mid_empty converged");
         CHECK_MSG(res_mid.iters_done == 3U, tag_base + ": mid_empty iters_done==3");
-        CHECK_MSG(res_mid.history[1].changed_points == 2ULL,
-                  tag_base + ": mid_empty iter 2 moves p4 and p5 out of c1");
-        CHECK_MSG(rel_close(res_mid.centroids[2], 2.0) && rel_close(res_mid.centroids[3], 6.5),
-                  tag_base + ": mid_empty preserved iter-1 centroid (2.0, 6.5)");
+        if (res_mid.history.size() >= 2U) {
+            CHECK_MSG(res_mid.history[1].changed_points == 2ULL,
+                      tag_base + ": mid_empty iter 2 moves p4 and p5 out of c1");
+        }
+        if (res_mid.centroids.size() >= 4U) {
+            CHECK_MSG(rel_close(res_mid.centroids[2], 2.0) &&
+                          rel_close(res_mid.centroids[3], 6.5),
+                      tag_base + ": mid_empty preserved iter-1 centroid (2.0, 6.5)");
+        }
     }
 }
 
@@ -521,18 +618,12 @@ void test_invalid_arguments() {
     const auto m = make_matrix(3ULL, 2ULL, {1.0, 2.0, 3.0, 4.0, 5.0, 6.0});
 
     auto check_bad_cfg = [&](const char* label, auto mutator) {
-        for (const auto& pair : std::vector<std::pair<RunnerFn, ttss_kmeans::KMeansVariant>>{
-                 {ttss_kmeans::run_kmeans_seq, ttss_kmeans::KMeansVariant::Seq},
-                 {ttss_kmeans::run_kmeans_seq_simd, ttss_kmeans::KMeansVariant::SeqSimd},
-                 {ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpCritical},
-                 {ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpAtomic},
-                 {ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpThreadLocal},
-                 {ttss_kmeans::run_kmeans_omp, ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}}) {
+        for (const RunnerSpec& spec : make_single_runners()) {
             ttss_kmeans::KMeansConfig cfg;
-            cfg.variant = pair.second;
+            cfg.variant = spec.variant;
             cfg.k = 2ULL;
             mutator(cfg);
-            expect_invalid_arg([&]() { (void)pair.first(m, cfg, nullptr); }, label);
+            expect_invalid_arg([&]() { (void)spec.fn(m, cfg, nullptr); }, label);
         }
     };
 
@@ -550,21 +641,18 @@ void test_invalid_arguments() {
     check_bad_cfg("threads=-1", [](ttss_kmeans::KMeansConfig& c) { c.threads = -1; });
     check_bad_cfg("chunk=-1", [](ttss_kmeans::KMeansConfig& c) { c.chunk = -1; });
 
-    // Empty/mismatched matrix
-    for (ttss_kmeans::KMeansVariant omp_var :
-         {ttss_kmeans::KMeansVariant::OmpCritical,
-          ttss_kmeans::KMeansVariant::OmpAtomic,
-          ttss_kmeans::KMeansVariant::OmpThreadLocal,
-          ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
+    // Empty/mismatched matrix across all 6 runners
+    for (const RunnerSpec& spec : make_single_runners()) {
         const auto m_n0 = make_matrix(0ULL, 2ULL, {});
         const auto m_d0 = make_matrix(2ULL, 0ULL, {});
         const auto m_bad_sz = make_matrix(3ULL, 2ULL, {1.0, 2.0});
         ttss_kmeans::KMeansConfig cfg;
-        cfg.variant = omp_var;
+        cfg.variant = spec.variant;
         cfg.k = 1ULL;
-        expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m_n0, cfg); }, "n=0");
-        expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m_d0, cfg); }, "d=0");
-        expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m_bad_sz, cfg); }, "data size mismatch");
+        cfg.threads = spec.threads;
+        expect_invalid_arg([&]() { (void)spec.fn(m_n0, cfg, nullptr); }, "n=0");
+        expect_invalid_arg([&]() { (void)spec.fn(m_d0, cfg, nullptr); }, "d=0");
+        expect_invalid_arg([&]() { (void)spec.fn(m_bad_sz, cfg, nullptr); }, "data size mismatch");
     }
 
     // Sequential runners reject threads != 1 and init_parallel == true
@@ -591,6 +679,9 @@ void test_invalid_arguments() {
         cfg.variant = ttss_kmeans::KMeansVariant::OmpThreadLocal;
         expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_seq(m, cfg); }, "seq <- omp");
         expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_seq_simd(m, cfg); }, "seq_simd <- omp");
+        cfg.variant = ttss_kmeans::KMeansVariant::Mpi;
+        expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_seq(m, cfg); }, "seq <- mpi");
+        expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_seq_simd(m, cfg); }, "seq_simd <- mpi");
 
         cfg.variant = ttss_kmeans::KMeansVariant::Seq;
         expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m, cfg); }, "omp <- seq");
@@ -600,31 +691,58 @@ void test_invalid_arguments() {
         expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m, cfg); }, "omp <- mpi");
     }
 
-    // Explicit initial_centroids validation
-    for (ttss_kmeans::KMeansVariant omp_var :
-         {ttss_kmeans::KMeansVariant::OmpCritical,
-          ttss_kmeans::KMeansVariant::OmpAtomic,
-          ttss_kmeans::KMeansVariant::OmpThreadLocal,
-          ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
+    // Config enum/mapping helpers from kmeans_types.hpp
+    {
+        CHECK(ttss_kmeans::parse_kmeans_variant("omp_fused_padded_simd") ==
+              ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd);
+        CHECK(ttss_kmeans::parse_init_method("kmeanspp") == ttss_kmeans::InitMethod::KMeansPP);
+        CHECK(ttss_kmeans::parse_kmeans_run_mode("tol") == ttss_kmeans::KMeansRunMode::Tol);
+        expect_invalid_arg([&]() { (void)ttss_kmeans::parse_kmeans_variant("unknown"); },
+                           "parse_kmeans_variant unknown");
+        expect_invalid_arg([&]() { (void)ttss_kmeans::parse_init_method("unknown"); },
+                           "parse_init_method unknown");
+        expect_invalid_arg([&]() { (void)ttss_kmeans::parse_kmeans_run_mode("unknown"); },
+                           "parse_kmeans_run_mode unknown");
+
+        cli::KMeansCliOptions cli_opts;
+        cli_opts.input_path = "sample.bin";
+        cli_opts.variant = "omp_thread_local";
+        cli_opts.init_method = "kmeanspp";
+        cli_opts.init_parallel = true;
+        cli_opts.mode = "tol";
+        cli_opts.k = 4ULL;
+        cli_opts.max_iter = 50U;
+        cli_opts.tol = 1e-5;
+        cli_opts.seed = 99ULL;
+        cli_opts.threads = 4;
+        cli_opts.schedule = ttss_kmeans::OmpScheduleKind::Dynamic;
+        cli_opts.chunk = 16;
+        const ttss_kmeans::KMeansConfig mapped = ttss_kmeans::make_kmeans_config(cli_opts);
+        CHECK(mapped.variant == ttss_kmeans::KMeansVariant::OmpThreadLocal &&
+              mapped.init_method == ttss_kmeans::InitMethod::KMeansPP &&
+              mapped.init_parallel && mapped.mode == ttss_kmeans::KMeansRunMode::Tol &&
+              mapped.k == 4ULL && mapped.max_iter == 50U && mapped.tol == 1e-5 &&
+              mapped.seed == 99ULL && mapped.threads == 4 && mapped.chunk == 16 &&
+              mapped.record_sse_history);
+    }
+
+    // Explicit initial_centroids validation across all 6 runners
+    for (const RunnerSpec& spec : make_single_runners()) {
         ttss_kmeans::KMeansConfig cfg;
-        cfg.variant = omp_var;
+        cfg.variant = spec.variant;
         cfg.k = 2ULL;
-        cfg.threads = 2;
+        cfg.threads = spec.threads;
         const std::vector<double> bad_len = {1.0, 2.0};
         const std::vector<double> nan_c = {1.0, std::numeric_limits<double>::quiet_NaN(), 3.0, 4.0};
         const std::vector<double> inf_c = {1.0, 2.0, std::numeric_limits<double>::infinity(), 4.0};
-        expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m, cfg, &bad_len); }, "bad init len");
-        expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m, cfg, &nan_c); }, "NaN init");
-        expect_invalid_arg([&]() { (void)ttss_kmeans::run_kmeans_omp(m, cfg, &inf_c); }, "Inf init");
+        expect_invalid_arg([&]() { (void)spec.fn(m, cfg, &bad_len); }, "bad init len");
+        expect_invalid_arg([&]() { (void)spec.fn(m, cfg, &nan_c); }, "NaN init");
+        expect_invalid_arg([&]() { (void)spec.fn(m, cfg, &inf_c); }, "Inf init");
     }
 
     // KMeansPP without explicit initial_centroids runs init_kmeanspp (sequential and parallel);
     // explicit initial_centroids with InitMethod::KMeansPP must still work.
-    for (ttss_kmeans::KMeansVariant omp_var :
-         {ttss_kmeans::KMeansVariant::OmpCritical,
-          ttss_kmeans::KMeansVariant::OmpAtomic,
-          ttss_kmeans::KMeansVariant::OmpThreadLocal,
-          ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
+    for (ttss_kmeans::KMeansVariant omp_var : kOmpVariants) {
         ttss_kmeans::KMeansConfig kpp_cfg;
         kpp_cfg.variant = omp_var;
         kpp_cfg.init_method = ttss_kmeans::InitMethod::KMeansPP;
@@ -685,11 +803,7 @@ void test_parallel_vs_seq_samples() {
             CHECK_MSG(rel_close(res_simd.final_sse, res_seq.final_sse, 1e-11),
                       path + " seq_simd SSE match seq k=" + std::to_string(k));
 
-            for (ttss_kmeans::KMeansVariant omp_var :
-                 {ttss_kmeans::KMeansVariant::OmpCritical,
-                  ttss_kmeans::KMeansVariant::OmpAtomic,
-                  ttss_kmeans::KMeansVariant::OmpThreadLocal,
-                  ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
+            for (ttss_kmeans::KMeansVariant omp_var : kOmpVariants) {
                 for (int p : thread_counts) {
                     ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
                     cfg_omp.variant = omp_var;
@@ -737,11 +851,7 @@ void test_schedules_and_chunks() {
         cfg_seq.seed = 123ULL;
         const auto res_seq = ttss_kmeans::run_kmeans_seq(m, cfg_seq);
 
-        for (ttss_kmeans::KMeansVariant omp_var :
-             {ttss_kmeans::KMeansVariant::OmpCritical,
-              ttss_kmeans::KMeansVariant::OmpAtomic,
-              ttss_kmeans::KMeansVariant::OmpThreadLocal,
-              ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
+        for (ttss_kmeans::KMeansVariant omp_var : kOmpVariants) {
             for (ttss_kmeans::OmpScheduleKind sched : schedules) {
                 for (int chunk : chunks) {
                     ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
@@ -788,11 +898,7 @@ void test_non_power_of_two_dims_and_skewed() {
     cfg_seq.seed = 77ULL;
     const auto res_seq = ttss_kmeans::run_kmeans_seq(m, cfg_seq);
 
-    for (ttss_kmeans::KMeansVariant omp_var :
-         {ttss_kmeans::KMeansVariant::OmpCritical,
-          ttss_kmeans::KMeansVariant::OmpAtomic,
-          ttss_kmeans::KMeansVariant::OmpThreadLocal,
-          ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
+    for (ttss_kmeans::KMeansVariant omp_var : kOmpVariants) {
         ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
         cfg_omp.variant = omp_var;
         cfg_omp.threads = 5;
@@ -824,11 +930,7 @@ void test_threads_exceed_n_and_high_dim_and_negative_coords() {
         cfg_seq.max_iter = 5U;
         const auto res_seq = ttss_kmeans::run_kmeans_seq(m, cfg_seq, &init_c);
 
-        for (ttss_kmeans::KMeansVariant omp_var :
-             {ttss_kmeans::KMeansVariant::OmpCritical,
-              ttss_kmeans::KMeansVariant::OmpAtomic,
-              ttss_kmeans::KMeansVariant::OmpThreadLocal,
-              ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
+        for (ttss_kmeans::KMeansVariant omp_var : kOmpVariants) {
             ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
             cfg_omp.variant = omp_var;
             cfg_omp.init_parallel = true;
@@ -871,11 +973,7 @@ void test_threads_exceed_n_and_high_dim_and_negative_coords() {
         cfg_seq.seed = 99ULL;
         const auto res_seq = ttss_kmeans::run_kmeans_seq(m, cfg_seq);
 
-        for (ttss_kmeans::KMeansVariant omp_var :
-             {ttss_kmeans::KMeansVariant::OmpCritical,
-              ttss_kmeans::KMeansVariant::OmpAtomic,
-              ttss_kmeans::KMeansVariant::OmpThreadLocal,
-              ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
+        for (ttss_kmeans::KMeansVariant omp_var : kOmpVariants) {
             ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
             cfg_omp.variant = omp_var;
             cfg_omp.init_parallel = true;
@@ -904,11 +1002,16 @@ void test_bin_slicing_integration() {
     cfg_seq.seed = 42ULL;
     const auto res_seq = ttss_kmeans::run_kmeans_seq(sliced, cfg_seq);
 
-    for (ttss_kmeans::KMeansVariant omp_var :
-         {ttss_kmeans::KMeansVariant::OmpCritical,
-          ttss_kmeans::KMeansVariant::OmpAtomic,
-          ttss_kmeans::KMeansVariant::OmpThreadLocal,
-          ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd}) {
+    ttss_kmeans::KMeansConfig cfg_simd = cfg_seq;
+    cfg_simd.variant = ttss_kmeans::KMeansVariant::SeqSimd;
+    const auto res_simd = ttss_kmeans::run_kmeans_seq_simd(sliced, cfg_simd);
+    check_common_invariants(res_simd, 500ULL, 7ULL, 6ULL, true, false, "seq_simd sliced_500x7");
+    verify_oracle_labels_centroids_sse(sliced, res_simd, false, "seq_simd sliced_500x7");
+    CHECK_MSG(res_simd.labels == res_seq.labels, "seq_simd sliced_500x7: labels match seq");
+    CHECK_MSG(rel_close(res_simd.final_sse, res_seq.final_sse, 1e-11),
+              "seq_simd sliced_500x7: SSE matches seq");
+
+    for (ttss_kmeans::KMeansVariant omp_var : kOmpVariants) {
         ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
         cfg_omp.variant = omp_var;
         cfg_omp.threads = 4;
@@ -981,6 +1084,415 @@ void test_shared_accum_contention() {
     }
 }
 
+class TempFileGuard {
+public:
+    explicit TempFileGuard(std::filesystem::path p) : path_(std::move(p)) {}
+    ~TempFileGuard() {
+        std::error_code ec;
+        std::filesystem::remove(path_, ec);
+    }
+    TempFileGuard(const TempFileGuard&) = delete;
+    TempFileGuard& operator=(const TempFileGuard&) = delete;
+
+    std::string str() const { return path_.string(); }
+
+private:
+    std::filesystem::path path_;
+};
+
+std::filesystem::path unique_temp_path(const std::string& prefix, const std::string& ext) {
+    static std::atomic<std::uint64_t> counter{0ULL};
+    const std::uint64_t seq = counter.fetch_add(1ULL, std::memory_order_relaxed);
+    const auto ticks = static_cast<std::uint64_t>(
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    return std::filesystem::temp_directory_path() /
+           (prefix + "_" + std::to_string(ticks) + "_" + std::to_string(seq) + ext);
+}
+
+std::vector<std::string> split_csv_line(const std::string& text, char sep) {
+    std::vector<std::string> parts;
+    std::size_t start = 0U;
+    for (std::size_t pos = text.find(sep); pos != std::string::npos; pos = text.find(sep, start)) {
+        parts.push_back(text.substr(start, pos - start));
+        start = pos + 1U;
+    }
+    parts.push_back(text.substr(start));
+    return parts;
+}
+
+bool try_parse_u64_strict(const std::string& s, std::uint64_t& out) {
+    if (s.empty() || !std::isdigit(static_cast<unsigned char>(s.front()))) {
+        return false;
+    }
+    try {
+        std::size_t pos = 0U;
+        out = static_cast<std::uint64_t>(std::stoull(s, &pos, 10));
+        return pos == s.size();
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+bool try_parse_double_strict(const std::string& s, double& out) {
+    if (s.empty() || std::isspace(static_cast<unsigned char>(s.front())) ||
+        std::isspace(static_cast<unsigned char>(s.back()))) {
+        return false;
+    }
+    try {
+        std::size_t pos = 0U;
+        out = std::stod(s, &pos);
+        return pos == s.size() && std::isfinite(out);
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+void verify_sse_csv_matches_history(const std::string& path,
+                                    const std::vector<ttss_kmeans::KMeansIterStat>& history,
+                                    const std::string& tag) {
+    std::ifstream in(path, std::ios::binary);
+    CHECK_MSG(static_cast<bool>(in), tag + ": cannot reopen sse log file");
+    if (!in) {
+        return;
+    }
+    const std::string content((std::istreambuf_iterator<char>(in)),
+                              std::istreambuf_iterator<char>());
+    CHECK_MSG(content.find('\r') == std::string::npos, tag + ": CR found in sse log");
+    CHECK_MSG(!content.empty() && content.back() == '\n', tag + ": missing trailing LF");
+    std::vector<std::string> lines = split_csv_line(content, '\n');
+    if (!content.empty() && content.back() == '\n' && !lines.empty()) {
+        lines.pop_back();
+    }
+    CHECK_MSG(lines.size() == history.size() + 1U, tag + ": sse log line count mismatch");
+    if (lines.empty()) {
+        return;
+    }
+    CHECK_MSG(lines[0] == "iter,sse,changed_points,iter_ms", tag + ": unexpected CSV header");
+    const std::size_t rows = std::min(history.size(), lines.size() - 1U);
+    for (std::size_t r = 0U; r < rows; ++r) {
+        const auto cols = split_csv_line(lines[r + 1U], ',');
+        CHECK_MSG(cols.size() == 4U, tag + ": row must have 4 columns");
+        if (cols.size() != 4U) {
+            continue;
+        }
+        std::uint64_t iter_v = 0ULL;
+        double sse_v = 0.0;
+        std::uint64_t chg_v = 0ULL;
+        double ms_v = 0.0;
+        const bool parsed_ok = try_parse_u64_strict(cols[0], iter_v) &&
+                               try_parse_double_strict(cols[1], sse_v) &&
+                               try_parse_u64_strict(cols[2], chg_v) &&
+                               try_parse_double_strict(cols[3], ms_v);
+        CHECK_MSG(parsed_ok, tag + ": invalid numeric CSV field");
+        if (!parsed_ok) {
+            continue;
+        }
+        CHECK_MSG(iter_v == history[r].iter, tag + ": iter mismatch in CSV");
+        CHECK_MSG(sse_v == history[r].sse, tag + ": sse bitwise round-trip mismatch");
+        CHECK_MSG(chg_v == history[r].changed_points, tag + ": changed_points mismatch in CSV");
+        CHECK_MSG(ms_v == history[r].iter_ms, tag + ": iter_ms bitwise round-trip mismatch");
+    }
+}
+
+void test_kmeanspp_integration() {
+    // 1. Heavily skewed 4-group dataset in 4D: KMeansPP finds all 4 groups cleanly (both seq and
+    //    parallel init), converges in Tol mode, and handles record_sse_history=false.
+    {
+        constexpr std::uint64_t N = 100ULL;
+        constexpr std::uint64_t D = 4ULL;
+        constexpr std::uint64_t K = 4ULL;
+        std::vector<double> vals(static_cast<std::size_t>(N * D), 0.0);
+        for (std::uint64_t i = 0; i < N; ++i) {
+            if (i >= 70ULL && i < 80ULL) {
+                vals[static_cast<std::size_t>(i * D + 0ULL)] = 1000.0;
+            } else if (i >= 80ULL && i < 90ULL) {
+                vals[static_cast<std::size_t>(i * D + 1ULL)] = 1000.0;
+            } else if (i >= 90ULL) {
+                vals[static_cast<std::size_t>(i * D + 2ULL)] = 1000.0;
+            }
+            vals[static_cast<std::size_t>(i * D + 3ULL)] = static_cast<double>(i % 2ULL);
+        }
+        // Within each group, dim 3 alternates {0, 1} evenly => per-point sq dist to group mean = 0.25.
+        constexpr double kExpectedExactSse = 25.0;
+        const auto m_skew4 = make_matrix(N, D, std::move(vals));
+
+        for (const RunnerSpec& spec : make_single_runners()) {
+            const bool is_omp =
+                (spec.variant != ttss_kmeans::KMeansVariant::Seq &&
+                 spec.variant != ttss_kmeans::KMeansVariant::SeqSimd);
+            for (bool init_par : {false, true}) {
+                if (!is_omp && init_par) {
+                    continue;
+                }
+                for (std::uint64_t seed : {1ULL, 7ULL, 42ULL}) {
+                    for (bool record_hist : {true, false}) {
+                        ttss_kmeans::KMeansConfig cfg;
+                        cfg.variant = spec.variant;
+                        cfg.init_method = ttss_kmeans::InitMethod::KMeansPP;
+                        cfg.init_parallel = init_par;
+                        cfg.mode = ttss_kmeans::KMeansRunMode::Tol;
+                        cfg.max_iter = 20U;
+                        cfg.tol = 1e-6;
+                        cfg.k = K;
+                        cfg.seed = seed;
+                        cfg.threads = spec.threads;
+                        cfg.schedule = ttss_kmeans::OmpScheduleKind::Dynamic;
+                        cfg.chunk = 8;
+                        cfg.record_sse_history = record_hist;
+
+                        const auto res = spec.fn(m_skew4, cfg, nullptr);
+                        const std::string tag = std::string(spec.name) + " kpp_skew4 par=" +
+                                                (init_par ? "1" : "0") + " seed=" +
+                                                std::to_string(seed) + " hist=" +
+                                                (record_hist ? "1" : "0");
+                        check_common_invariants(res, N, D, K, record_hist, is_omp, tag);
+                        verify_oracle_labels_centroids_sse(m_skew4, res, true, tag);
+                        CHECK_MSG(res.converged, tag + ": must converge");
+                        CHECK_MSG(rel_close(res.final_sse, kExpectedExactSse, 1e-11),
+                                  tag + ": KMeansPP must hit optimal 4-group SSE");
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Sample .bin files: KMeansPP (init_parallel=0 & 1) across seq, seq_simd, and all 4 omp_*.
+    for (const std::string& path :
+         {std::string("data/sample/motor_sample.bin"),
+          std::string("data/sample/synthetic_uniform_n2000_d12_k4.bin"),
+          std::string("data/sample/synthetic_skewed_n2000_d12_k4.bin")}) {
+        const bin_io::MatrixData m = bin_io::load_matrix(path);
+        ttss_kmeans::KMeansConfig cfg_seq;
+        cfg_seq.variant = ttss_kmeans::KMeansVariant::Seq;
+        cfg_seq.init_method = ttss_kmeans::InitMethod::KMeansPP;
+        cfg_seq.init_parallel = false;
+        cfg_seq.mode = ttss_kmeans::KMeansRunMode::FixedIter;
+        cfg_seq.k = 16ULL;
+        cfg_seq.max_iter = 10U;
+        cfg_seq.seed = 42ULL;
+
+        const auto res_seq = ttss_kmeans::run_kmeans_seq(m, cfg_seq);
+        check_common_invariants(res_seq, m.n, m.d, 16ULL, true, false, path + " seq kpp");
+        verify_oracle_labels_centroids_sse(m, res_seq, false, path + " seq kpp");
+
+        ttss_kmeans::KMeansConfig cfg_simd = cfg_seq;
+        cfg_simd.variant = ttss_kmeans::KMeansVariant::SeqSimd;
+        const auto res_simd = ttss_kmeans::run_kmeans_seq_simd(m, cfg_simd);
+        check_common_invariants(res_simd, m.n, m.d, 16ULL, true, false, path + " seq_simd kpp");
+        verify_oracle_labels_centroids_sse(m, res_simd, false, path + " seq_simd kpp");
+        CHECK_MSG(res_simd.labels == res_seq.labels, path + " seq_simd kpp labels match seq");
+        CHECK_MSG(rel_close(res_simd.final_sse, res_seq.final_sse, 1e-11),
+                  path + " seq_simd kpp SSE match seq");
+
+        for (ttss_kmeans::KMeansVariant omp_var : kOmpVariants) {
+            // init_parallel=false: must match seq KMeansPP within 1e-6 (p=1 within 1e-11 + labels).
+            for (int p : {1, 4, 8}) {
+                ttss_kmeans::KMeansConfig cfg_omp = cfg_seq;
+                cfg_omp.variant = omp_var;
+                cfg_omp.threads = p;
+                const auto res_omp = ttss_kmeans::run_kmeans_omp(m, cfg_omp);
+                const std::string tag = path + " " + std::string(ttss_kmeans::to_string(omp_var)) +
+                                        " kpp_seqinit p=" + std::to_string(p);
+                check_common_invariants(res_omp, m.n, m.d, 16ULL, true, true, tag);
+                verify_oracle_labels_centroids_sse(m, res_omp, false, tag);
+                CHECK_MSG(rel_close(res_omp.final_sse, res_seq.final_sse, 1e-6),
+                          tag + ": SSE diverges from seq KMeansPP");
+                if (p == 1) {
+                    CHECK_MSG(res_omp.labels == res_seq.labels, tag + ": p=1 labels match seq");
+                    CHECK_MSG(rel_close(res_omp.final_sse, res_seq.final_sse, 1e-11),
+                              tag + ": p=1 SSE tight match");
+                }
+            }
+
+            // init_parallel=true: p=1 matches seq; p=4 and p=12 have deterministic KMeansPP init
+            // and stay within contract tolerance (< 1e-6) against seq from the same init centroids.
+            {
+                ttss_kmeans::KMeansConfig cfg_p1 = cfg_seq;
+                cfg_p1.variant = omp_var;
+                cfg_p1.init_parallel = true;
+                cfg_p1.threads = 1;
+                const auto res_p1 = ttss_kmeans::run_kmeans_omp(m, cfg_p1);
+                const std::string tag1 = path + " " + std::string(ttss_kmeans::to_string(omp_var)) +
+                                         " kpp_parinit p=1";
+                check_common_invariants(res_p1, m.n, m.d, 16ULL, true, true, tag1);
+                verify_oracle_labels_centroids_sse(m, res_p1, false, tag1);
+                CHECK_MSG(res_p1.labels == res_seq.labels, tag1 + ": labels match seq");
+                CHECK_MSG(rel_close(res_p1.final_sse, res_seq.final_sse, 1e-11),
+                          tag1 + ": SSE match seq");
+
+                for (int p : {4, 12}) {
+                    ttss_kmeans::KMeansConfig cfg_par = cfg_p1;
+                    cfg_par.threads = p;
+                    cfg_par.schedule = ttss_kmeans::OmpScheduleKind::Dynamic;
+                    cfg_par.chunk = 32;
+                    const std::vector<double> init_a = ttss_kmeans::init_centroids(m, cfg_par);
+                    const std::vector<double> init_b = ttss_kmeans::init_centroids(m, cfg_par);
+                    const auto res_seq_init = ttss_kmeans::run_kmeans_seq(m, cfg_seq, &init_a);
+                    const auto res_a = ttss_kmeans::run_kmeans_omp(m, cfg_par);
+                    const auto res_b = ttss_kmeans::run_kmeans_omp(m, cfg_par);
+                    const std::string tagp = path + " " + std::string(ttss_kmeans::to_string(omp_var)) +
+                                             " kpp_parinit p=" + std::to_string(p);
+                    check_common_invariants(res_a, m.n, m.d, 16ULL, true, true, tagp);
+                    verify_oracle_labels_centroids_sse(m, res_a, false, tagp);
+                    check_common_invariants(res_b, m.n, m.d, 16ULL, true, true, tagp + " run_b");
+                    verify_oracle_labels_centroids_sse(m, res_b, false, tagp + " run_b");
+                    CHECK_MSG(init_a == init_b,
+                              tagp + ": parallel init_kmeanspp deterministic for fixed (seed, threads)");
+                    CHECK_MSG(rel_close(res_a.final_sse, res_seq_init.final_sse, 1e-6),
+                              tagp + ": SSE diverges from seq on same parallel KMeansPP init");
+                    CHECK_MSG(rel_close(res_a.final_sse, res_b.final_sse, 1e-6),
+                              tagp + ": SSE unstable across dynamic runs");
+                }
+            }
+        }
+    }
+
+    // 3. N < threads (Forgy with nullptr and KMeansPP seq/par), plus K=1 & total_dist_sq == 0 fallback.
+    {
+        const auto m_small = make_matrix(5ULL, 3ULL, {
+            0.0, 0.0, 0.0,
+            0.1, 0.0, 0.0,
+            50.0, 0.0, 0.0,
+            0.0, 50.0, 0.0,
+            0.0, 0.0, 50.0
+        });
+        for (ttss_kmeans::KMeansVariant omp_var : kOmpVariants) {
+            for (ttss_kmeans::InitMethod init_m :
+                 {ttss_kmeans::InitMethod::Forgy, ttss_kmeans::InitMethod::KMeansPP}) {
+                ttss_kmeans::KMeansConfig cfg;
+                cfg.variant = omp_var;
+                cfg.init_method = init_m;
+                cfg.init_parallel = true;
+                cfg.mode = ttss_kmeans::KMeansRunMode::Tol;
+                cfg.k = 3ULL;
+                cfg.max_iter = 15U;
+                cfg.threads = 12;
+                cfg.seed = 9ULL;
+                const auto res = ttss_kmeans::run_kmeans_omp(m_small, cfg);
+                const std::string tag = std::string(ttss_kmeans::to_string(omp_var)) + " " +
+                                        std::string(ttss_kmeans::to_string(init_m)) +
+                                        "_n_lt_threads";
+                check_common_invariants(res, 5ULL, 3ULL, 3ULL, true, true, tag);
+                CHECK_MSG(res.converged, tag + ": m_small must converge");
+                const bool exact_fixed_pt =
+                    res.converged && !res.history.empty() && res.history.back().changed_points == 0ULL;
+                verify_oracle_labels_centroids_sse(m_small, res, exact_fixed_pt, tag);
+            }
+        }
+
+        const auto m_ident = make_matrix(8ULL, 2ULL, {
+            4.5, -2.5, 4.5, -2.5, 4.5, -2.5, 4.5, -2.5,
+            4.5, -2.5, 4.5, -2.5, 4.5, -2.5, 4.5, -2.5
+        });
+        for (ttss_kmeans::KMeansVariant omp_var : kOmpVariants) {
+            for (bool init_par : {false, true}) {
+                for (std::uint64_t k_val : {1ULL, 4ULL, 8ULL}) {
+                    ttss_kmeans::KMeansConfig cfg;
+                    cfg.variant = omp_var;
+                    cfg.init_method = ttss_kmeans::InitMethod::KMeansPP;
+                    cfg.init_parallel = init_par;
+                    cfg.mode = ttss_kmeans::KMeansRunMode::Tol;
+                    cfg.k = k_val;
+                    cfg.max_iter = 10U;
+                    cfg.threads = 4;
+                    cfg.seed = 11ULL;
+                    const auto res = ttss_kmeans::run_kmeans_omp(m_ident, cfg);
+                    const std::string tag = std::string(ttss_kmeans::to_string(omp_var)) +
+                                            " kpp_zero_weight par=" + (init_par ? "1" : "0") +
+                                            " k=" + std::to_string(k_val);
+                    check_common_invariants(res, 8ULL, 2ULL, k_val, true, true, tag);
+                    verify_oracle_labels_centroids_sse(m_ident, res, true, tag);
+                    CHECK_MSG(res.converged && rel_close(res.final_sse, 0.0),
+                              tag + ": identical points hit 0 SSE");
+                }
+            }
+        }
+    }
+}
+
+void test_sse_log_integration() {
+    const bin_io::MatrixData m = bin_io::load_matrix("data/sample/motor_sample.bin");
+
+    for (const RunnerSpec& spec : make_single_runners()) {
+        for (ttss_kmeans::KMeansRunMode mode :
+             {ttss_kmeans::KMeansRunMode::FixedIter, ttss_kmeans::KMeansRunMode::Tol}) {
+            const bool is_omp =
+                (spec.variant != ttss_kmeans::KMeansVariant::Seq &&
+                 spec.variant != ttss_kmeans::KMeansVariant::SeqSimd);
+            ttss_kmeans::KMeansConfig cfg;
+            cfg.variant = spec.variant;
+            cfg.init_method = ttss_kmeans::InitMethod::KMeansPP;
+            cfg.init_parallel = false;
+            cfg.mode = mode;
+            cfg.k = 8ULL;
+            cfg.max_iter = (mode == ttss_kmeans::KMeansRunMode::FixedIter) ? 8U : 50U;
+            cfg.tol = 1e-6;
+            cfg.seed = 42ULL;
+            cfg.threads = spec.threads;
+            cfg.schedule = spec.schedule;
+            cfg.chunk = spec.chunk;
+            cfg.record_sse_history = true;
+
+            const auto res = spec.fn(m, cfg, nullptr);
+            const std::string tag =
+                std::string(spec.name) + " sse_log_" +
+                std::string(ttss_kmeans::to_string(mode));
+            check_common_invariants(res, m.n, m.d, 8ULL, true, is_omp, tag);
+            if (mode == ttss_kmeans::KMeansRunMode::FixedIter) {
+                CHECK_MSG(res.history.size() == 8U, tag + ": FixedIter history length == 8");
+            } else {
+                CHECK_MSG(!res.history.empty(), tag + ": Tol history must not be empty");
+            }
+            TempFileGuard tf(unique_temp_path("ttss_kmeans_sselog", ".csv"));
+            ttss_kmeans::write_sse_log(tf.str(), res.history);
+            verify_sse_csv_matches_history(tf.str(), res.history, tag);
+        }
+    }
+
+    // Truncate/overwrite, non-finite pre-open validation, and disabled history header-only CSV.
+    {
+        ttss_kmeans::KMeansConfig cfg;
+        cfg.variant = ttss_kmeans::KMeansVariant::OmpFusedPaddedSimd;
+        cfg.k = 4ULL;
+        cfg.max_iter = 6U;
+        cfg.threads = 2;
+        const auto res_long = ttss_kmeans::run_kmeans_omp(m, cfg);
+        CHECK(res_long.history.size() == 6U);
+
+        cfg.max_iter = 2U;
+        const auto res_short = ttss_kmeans::run_kmeans_omp(m, cfg);
+        CHECK(res_short.history.size() == 2U);
+
+        TempFileGuard tf(unique_temp_path("ttss_kmeans_sselog_trunc", ".csv"));
+        ttss_kmeans::write_sse_log(tf.str(), res_long.history);
+        ttss_kmeans::write_sse_log(tf.str(), res_short.history);
+        verify_sse_csv_matches_history(tf.str(), res_short.history, "sse_log_overwrite_trunc");
+
+        // Non-finite SSE history must fail before opening/clobbering the existing log file.
+        auto bad_hist = res_short.history;
+        if (!bad_hist.empty()) {
+            bad_hist[0].sse = std::numeric_limits<double>::quiet_NaN();
+            bool threw = false;
+            try {
+                ttss_kmeans::write_sse_log(tf.str(), bad_hist);
+            } catch (const std::runtime_error&) {
+                threw = true;
+            }
+            CHECK_MSG(threw, "write_sse_log must throw runtime_error on NaN");
+            verify_sse_csv_matches_history(tf.str(), res_short.history,
+                                           "sse_log_nan_leaves_existing_intact");
+        }
+
+        cfg.record_sse_history = false;
+        const auto res_empty = ttss_kmeans::run_kmeans_omp(m, cfg);
+        check_common_invariants(res_empty, m.n, m.d, 4ULL, false, true, "sse_log_disabled");
+        CHECK(res_empty.history.empty());
+        ttss_kmeans::write_sse_log(tf.str(), res_empty.history);
+        verify_sse_csv_matches_history(tf.str(), res_empty.history,
+                                       "omp_fused_padded_simd empty_history");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -1027,8 +1539,8 @@ int main() {
     test_threads_exceed_n_and_high_dim_and_negative_coords();
     test_bin_slicing_integration();
     test_shared_accum_contention();
-
-    // TODO(duong): Extend runners & add KMeansPP / --sse-log tests when available.
+    test_kmeanspp_integration();
+    test_sse_log_integration();
 
     if (g_failures > 0) {
         std::cerr << "[FAIL] test_kmeans finished with " << g_failures
