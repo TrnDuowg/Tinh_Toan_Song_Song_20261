@@ -539,6 +539,21 @@ class RunBenchmarksUnitTest(unittest.TestCase):
         self.assertEqual(len(e08), 14)  # 2 datasets * (seq + 2 omp * 3 schedules)
         self.assertEqual({(c.schedule, c.chunk) for c in e08}, {("static", 0), ("dynamic", 1024), ("guided", 1024)})
 
+        t25 = rb.build_experiments(["E09", "E10", "E11", "E12", "E13", "E16"], p_opt=12, threads_list=[12])
+        self.assertEqual(len(t25), 45)  # E09(4)+E10(4)+E11(4)+E12(12)+E13(12)+E16(9)
+        self.assertEqual([c.input_path for c in t25 if c.exp_id == "E12"][::4], [
+            "data/processed/electric_motor_n1000000_d4.bin",
+            "data/processed/electric_motor_n1000000_d8.bin",
+            "data/processed/electric_motor_n1000000_d12.bin",
+        ])
+        self.assertEqual(sorted({c.k for c in t25 if c.exp_id == "E13"}), [8, 32, 128])
+        self.assertEqual({c.variant for c in t25 if c.exp_id == "E16"}, {
+            "seq", "omp_thread_local", "omp_fused_padded_simd",
+        })
+        self.assertTrue(all(
+            c.threads == (1 if c.variant in ("seq", "seq_simd") else 12) for c in t25
+        ))
+
         e14 = rb.build_experiments(["E14"], p_opt=8, threads_list=[8])
         self.assertEqual(len(e14), 12)
         self.assertEqual({c.k for c in e14}, {32, 128})
@@ -562,6 +577,19 @@ class RunBenchmarksUnitTest(unittest.TestCase):
             rb.validate_prerequisites(REPO_ROOT, [rb.BenchCase(
                 problem="A2-KMeans", exp_id="E05", variant="seq", input_path="data/processed/nonexistent_999.bin",
             )], {})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "results"
+            missing_case = rb.BenchCase(
+                problem="A2-KMeans", exp_id="E09", variant="seq",
+                input_path=str(Path(tmp) / "missing_input.bin"), threads=1,
+            )
+            with mock.patch.object(rb, "build_experiments", return_value=[missing_case]):
+                rc_err = rb.main([
+                    "--machine-id", "box", "--exp", "E09", "--p-opt", "12", "--out-dir", str(out_dir),
+                ])
+            self.assertEqual(rc_err, 1)
+            self.assertFalse((out_dir / "raw" / "machine_box.json").exists())
 
     def test_rel_sse_diff_seq_eligibility_and_fallback(self) -> None:
         rows = [

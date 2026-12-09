@@ -1280,6 +1280,13 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def write_machine_metadata(meta_path: Path, meta: Dict[str, object]) -> None:
+    """Persist machine metadata JSON with LF endings."""
+    with meta_path.open("w", encoding="utf-8", newline="\n") as mf:
+        mf.write(json.dumps(meta, indent=2) + "\n")
+    print(f"[INFO] Wrote machine metadata to {meta_path}")
+
+
 def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
     if args.runs < 0 or args.warmup < 0 or args.timeout <= 0.0 or args.e07_fallback_runs < 1:
         raise ValueError("Require runs >= 0, warmup >= 0, timeout > 0, e07_fallback_runs >= 1")
@@ -1298,10 +1305,8 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
 
     meta = collect_machine_metadata(repo_root, machine_id, env)
     meta_path = raw_dir / f"machine_{machine_id}.json"
-    with meta_path.open("w", encoding="utf-8", newline="\n") as mf:
-        mf.write(json.dumps(meta, indent=2) + "\n")
-    print(f"[INFO] Wrote machine metadata to {meta_path}")
     if args.metadata_only:
+        write_machine_metadata(meta_path, meta)
         return 0
 
     exp_ids: List[str] = []
@@ -1351,6 +1356,7 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
             if args.generate_missing_synth:
                 maybe_generate_synthetic(repo_root, e05_cases + rest_preview, env)
             validate_prerequisites(repo_root, e05_cases + rest_preview, env)
+            write_machine_metadata(meta_path, meta)
 
             errs_05, _ = _run_case_batch(
                 e05_cases, repo_root, machine_id, args, env, flags_by_target,
@@ -1373,6 +1379,7 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
             if args.generate_missing_synth:
                 maybe_generate_synthetic(repo_root, phase2_cases, env)
             validate_prerequisites(repo_root, phase2_cases, env)
+            write_machine_metadata(meta_path, meta)
 
         if phase2_cases:
             errs_p2, to_cases = _run_case_batch(
