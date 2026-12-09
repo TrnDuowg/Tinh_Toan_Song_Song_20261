@@ -182,6 +182,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Trên Win11 MSYS2 UCRT64: `CR=0` trên 6 file, `default(none)` trên 11/11 `#pragma omp parallel`, `-DTARGET_SEQ`/`-DTARGET_MPI -fsyntax-only` OK, `mingw32-make -j4 seq seq_simd omp mpi debug`, `mingw32-make test` (9/9 PASS), `mingw32-make test_mpi` (`ranks=2,4` PASS), `OMP_THREAD_LIMIT={1,2}` + `OMP_DYNAMIC=TRUE` PASS, `mingw32-make -n asan/test_asan` exit `0`; `test_asan` thực thi trên Linux CI.
 - Commit/issue liên quan: Nhánh `duong` (`T22`)
 
+### D15
+- Thời gian: 2026-12-09
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T23`: xây dựng CLI `src/kmeans/main_kmeans.cpp`, harness `scripts/run_benchmarks.py`, bộ kiểm thử đầu cuối CLI/unit Python `tests/test_kmeans_cli_and_bench.py` và chạy thử `N=100k`.
+- Prompt hoặc tóm tắt prompt: Lập `/plan` bám sát `docs/interface_contract.md`, chốt lưu kết quả `smoke_n100k` ra thư mục tạm `build/smoke_results/` (chỉ commit `machine_a2_i5_13420h.json`) và mặc định `OMP_PROC_BIND=close`, `OMP_PLACES=cores` cho OpenMP; rà soát bằng `code-reviewer` + `test-engineer`.
+- Kết quả: Tạo mới `src/kmeans/main_kmeans.cpp`, `scripts/run_benchmarks.py`, `tests/test_kmeans_cli_and_bench.py`, `results/raw/machine_a2_i5_13420h.json`, cập nhật `.github/workflows/ci.yml` và ghi `AI_USAGE.md` (`D15`).
+- Phần đã sử dụng: CLI 26-key JSON & `--sse-log` theo thứ tự sau tính toán; harness thuần stdlib trích xuất CPU/RAM/OS/`_OPENMP`/Makefile flags, tính `rel_sse_diff_seq`, `TIMEOUT 120s`, và tổng hợp `median`/`IQR`/`std`/`speedup`/`Peak RSS`.
+- Chỉnh sửa của nhóm: Bắt và sửa bug từ review khi `TIMEOUT`/`ERROR_*` làm rỗng `n`/`d` gây tách nhóm `PARTIAL_TIMEOUT` (đọc header 24 byte qua `sha256_and_dims`), sửa ghi LF tường minh (`newline="\n"`) cho `machine_<id>.json` trên Windows, tách `E16` khỏi `--suite a2`, hỗ trợ `--warmup > 1` và mở rộng từ 10 lên 16 tests E2E/unit đạt `Verdict: Ship`.
+- Kiểm chứng: Trên Win11 MSYS2 UCRT64: `CR=0` trên toàn bộ file sửa/tạo, `py_compile` OK, `python tests/test_kmeans_cli_and_bench.py` (`16/16` OK), `mingw32-make test` (`9/9` PASS), `mingw32-make test_mpi` (`ranks=2,4` PASS), và chạy thử `smoke_n100k` (`36` dòng A2 + SSE logs) trên `electric_motor_n100000_d12.bin`; Linux CI kiểm chứng song song trên `duong`.
+- Commit/issue liên quan: Nhánh `duong` (`T23`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1

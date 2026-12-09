@@ -1,0 +1,21 @@
+{
+  "machine_id": "a2_i5_13420h",
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu_model": "13th Gen Intel(R) Core(TM) i5-13420H",
+  "physical_cores": 8,
+  "logical_threads": 12,
+  "ram_gb": 15.73,
+  "compiler": "g++ (Rev7, Built by MSYS2 project) 16.2.0",
+  "openmp_macro": "202111",
+  "flags_by_target": {
+    "seq": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -fno-tree-vectorize -DTARGET_SEQ",
+    "seq_simd": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp-simd -D_OPENMP_SIMD -DTARGET_SEQ_SIMD",
+    "omp": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp -DTARGET_OMP",
+    "mpi": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -DTARGET_MPI",
+    "debug": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O0 -g -D_GLIBCXX_DEBUG -fopenmp -DTARGET_DEBUG",
+    "asan": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fopenmp -DTARGET_ASAN"
+  },
+  "python_version": "3.14.3",
+  "git_commit": "2fc1084-dirty",
+  "captured_at_utc": "2026-12-09T07:36:21Z"
+}

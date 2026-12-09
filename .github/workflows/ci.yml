@@ -47,6 +47,7 @@ jobs:
               pathlib.Path("AI_USAGE.md"),
               pathlib.Path("CONTRIBUTIONS.md"),
               pathlib.Path("README.md"),
+              pathlib.Path("THIRD_PARTY_NOTICES.md"),
               pathlib.Path("requirements.txt"),
           ]
           bad = []
@@ -95,3 +96,8 @@ jobs:
 
       - name: Verify Python scripts syntax
         run: python3 -m py_compile scripts/*.py
+
+      - name: Run CLI E2E and benchmark harness tests
+        env:
+          OMP_WAIT_POLICY: PASSIVE
+        run: python3 tests/test_kmeans_cli_and_bench.py
