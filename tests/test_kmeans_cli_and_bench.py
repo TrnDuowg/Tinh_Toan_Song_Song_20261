@@ -483,19 +483,24 @@ class RunBenchmarksUnitTest(unittest.TestCase):
             "OMP_DYNAMIC": "TRUE",
             "OMP_WAIT_POLICY": "PASSIVE",
             "OMP_MAX_ACTIVE_LEVELS": "1",
+            "OMP_PROC_BIND": "spread",
+            "OMP_PLACES": "threads",
+            "OMP_NUM_THREADS": "3",
+            "OMP_SCHEDULE": "guided",
         }
         env_omp, b_omp, p_omp = rb.build_child_env("omp_thread_local", "pin", clean_base)
         self.assertEqual((b_omp, p_omp), ("close", "cores"))
-        for stale in ("OMP_THREAD_LIMIT", "OMP_DYNAMIC", "OMP_WAIT_POLICY", "OMP_MAX_ACTIVE_LEVELS"):
+        for stale in ("OMP_THREAD_LIMIT", "OMP_DYNAMIC", "OMP_WAIT_POLICY", "OMP_MAX_ACTIVE_LEVELS", "OMP_NUM_THREADS", "OMP_SCHEDULE"):
             self.assertNotIn(stale, env_omp)
 
         env_inh, b_inh, p_inh = rb.build_child_env("omp_thread_local", "inherit", clean_base)
-        self.assertEqual((b_inh, p_inh), ("unset", "unset"))
+        self.assertEqual((b_inh, p_inh), ("spread", "threads"))
         self.assertEqual(env_inh.get("OMP_THREAD_LIMIT"), "2")
 
         env_seq, b_seq, p_seq = rb.build_child_env("seq", "pin", clean_base)
         self.assertEqual((b_seq, p_seq), ("unset", "unset"))
-        self.assertNotIn("OMP_THREAD_LIMIT", env_seq)
+        for stale in ("OMP_THREAD_LIMIT", "OMP_PROC_BIND", "OMP_PLACES", "OMP_NUM_THREADS", "OMP_SCHEDULE"):
+            self.assertNotIn(stale, env_seq)
 
         _, b_mpi, p_mpi = rb.build_child_env("mpi", "pin", clean_base)
         self.assertEqual((b_mpi, p_mpi), ("mpi", "mpi"))
@@ -801,12 +806,13 @@ class RunBenchmarksUnitTest(unittest.TestCase):
                 tc = 100.0 if variant == "seq" else (20.0 if threads == 4 else 10.0)
                 if variant == "omp_critical":
                     tc = 40.0
+                sse_val = 500.0 if max_iter == 20 else 900.0
                 return "OK", {
                     "problem": "A2-KMeans", "n": 2000, "d": 12, "threads": threads,
                     "iters_done": max_iter, "converged": False, "t_io_ms": 1.0,
                     "t_init_ms": 1.0, "t_assign_ms": tc * 0.8, "t_update_ms": tc * 0.2,
                     "t_comm_ms": 0.0, "t_compute_ms": tc, "t_total_ms": tc + 2.0,
-                    "ms_per_iter": tc / max_iter, "final_sse": 500.0, "peak_rss_bytes": 1048576,
+                    "ms_per_iter": tc / max_iter, "final_sse": sse_val, "peak_rss_bytes": 1048576,
                 }, ""
 
             with mock.patch.object(rb, "build_experiments", side_effect=fake_build), \
@@ -837,6 +843,16 @@ class RunBenchmarksUnitTest(unittest.TestCase):
             self.assertEqual((crit_20["status"], crit_20["num_runs"]), ("TIMEOUT", "0"))
             self.assertEqual((crit_5["status"], crit_5["num_runs"]), ("OK", "5"))
             self.assertNotEqual(crit_5["speedup_vs_seq_median"], "")
+
+            with (out_dir / "raw" / "a2_kmeans_runs.csv").open("r", encoding="utf-8", newline="") as f:
+                raw_rows = list(csv.DictReader(f))
+            crit_5_raw = [
+                r for r in raw_rows
+                if r["exp_id"] == "E07" and r["variant"] == "omp_critical" and r["max_iter"] == "5" and r["status"] == "OK"
+            ]
+            self.assertEqual(len(crit_5_raw), 6)
+            for row in crit_5_raw:
+                self.assertAlmostEqual(float(row["rel_sse_diff_seq"]), 0.0, places=12)
 
 
 if __name__ == "__main__":

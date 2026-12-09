@@ -194,6 +194,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Trên Win11 MSYS2 UCRT64: `CR=0` trên toàn bộ file sửa/tạo, `py_compile` OK, `python tests/test_kmeans_cli_and_bench.py` (`16/16` OK), `mingw32-make test` (`9/9` PASS), `mingw32-make test_mpi` (`ranks=2,4` PASS), và chạy thử `smoke_n100k` (`36` dòng A2 + SSE logs) trên `electric_motor_n100000_d12.bin`; Linux CI kiểm chứng song song trên `duong`.
 - Commit/issue liên quan: Nhánh `duong` (`T23`)
 
+### D16
+- Thời gian: 2026-12-09
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T24` (Ca 1): gia cố script benchmark qua `/doubt-driven-development` và chạy Sweep 1 (`E05`) cùng Sweep 2 (`E06–E08`) trên máy chuẩn `a2_i5_13420h`.
+- Prompt hoặc tóm tắt prompt: Lập `/plan` kèm phản biện đối kháng `/doubt-driven-development` trước khi đo; gia cố `scripts/run_benchmarks.py` (`OMP_*` sanitization, `--p-opt auto` ưu tiên lõi vật lý nếu lệch `< 3%`, dừng sớm & fallback `E07`), cập nhật CI, chạy `E05–E08` (`1 nháp + 7 đo`) trên `i5-13420H` và rà soát `code-reviewer`.
+- Kết quả: Chạy xong toàn bộ `E05–E08` (`288` dòng thô trong `results/raw/a2_kmeans_runs.csv`, `36/36` nhóm `OK` với `num_runs=7` trong `results/summary/a2_summary.csv`, `results/raw/machine_a2_i5_13420h.json` tại SHA sạch `0ec608a`), chốt `p_opt=12` và ghi `AI_USAGE.md` (`D16`).
+- Phần đã sử dụng: `scripts/run_benchmarks.py` (`--p-opt auto`, `select_p_opt_from_e05`, `build_child_env`), `scripts/gen_large_synthetic.py` (sinh 2 tập `1M` `uniform`/`skewed` cho `E08`) và `tests/test_kmeans_cli_and_bench.py`.
+- Chỉnh sửa của nhóm: Trước khi đo tách commit gia cố `0ec608a` để tránh `-dirty`, bổ sung `--p-opt auto` (`omp_fused_padded_simd` ở `p=12` đạt `463.93 ms` nhanh hơn `p=8` `514.41 ms` khoảng `9.81%`) và dọn `OMP_*` rò rỉ; sau review `code-reviewer` thêm `max_iter` vào khóa `compute_rel_sse_diff_seq`, lọc `seq` theo `--variants` ở fallback `E07`, và chặn `NaN`/`Infinity` bằng `parse_constant` trong `run_single_invocation`.
+- Kiểm chứng: Trên `i5-13420H`: `E05–E08` đạt `36/36` nhóm `OK` (`7` lượt đo/nhóm, không `TIMEOUT` ở trần `120s`), `max(rel_sse_diff_seq) = 5.55e-14 < 1e-6`, `CR=0` trên toàn bộ tệp; chạy lại `py_compile`, `tests/test_kmeans_cli_and_bench.py` (`18/18` OK), `mingw32-make test` (`9/9` PASS) và `mingw32-make test_mpi` sau lần sửa cuối; kiểm chứng tiếp trên Linux CI nhánh `duong`.
+- Commit/issue liên quan: Nhánh `duong` (`T24`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1

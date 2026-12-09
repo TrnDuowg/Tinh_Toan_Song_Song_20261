@@ -169,7 +169,11 @@ def build_child_env(variant: str, omp_env_mode: str, base_env: Dict[str, str]) -
     if variant == "mpi":
         return env, "mpi", "mpi"
     if omp_env_mode == "pin":
-        for stale_var in ("OMP_THREAD_LIMIT", "OMP_DYNAMIC", "OMP_WAIT_POLICY", "OMP_MAX_ACTIVE_LEVELS"):
+        for stale_var in (
+            "OMP_THREAD_LIMIT", "OMP_DYNAMIC", "OMP_WAIT_POLICY",
+            "OMP_MAX_ACTIVE_LEVELS", "OMP_PROC_BIND", "OMP_PLACES",
+            "OMP_NUM_THREADS", "OMP_SCHEDULE",
+        ):
             env.pop(stale_var, None)
         if variant.startswith("omp_"):
             env["OMP_PROC_BIND"] = "close"
@@ -484,8 +488,11 @@ def run_single_invocation(
         return f"ERROR_{proc.returncode}", None, err_msg
 
     try:
-        payload = json.loads(proc.stdout)
-    except json.JSONDecodeError as exc:
+        def _reject_nonfinite(tok: str) -> None:
+            raise ValueError(f"Non-standard JSON constant: {tok}")
+
+        payload = json.loads(proc.stdout, parse_constant=_reject_nonfinite)
+    except (json.JSONDecodeError, ValueError) as exc:
         return "ERROR_JSON", None, f"Invalid JSON stdout: {exc}"
 
     if not isinstance(payload, dict) or payload.get("problem") != expected_problem:
@@ -698,7 +705,7 @@ def compute_rel_sse_diff_seq(rows: List[Dict[str, str]]) -> None:
         ):
             key = (
                 r["exp_id"], r["dataset"], r["n"], r["d"], r["k"],
-                r["init_method"], "0", r["seed"],
+                r["init_method"], r.get("max_iter", ""), "0", r["seed"],
             )
             bucket = seq_warmup if r.get("is_warmup") == "1" else seq_measured
             bucket.setdefault(key, []).append(float(r["final_sse"]))
@@ -718,7 +725,7 @@ def compute_rel_sse_diff_seq(rows: List[Dict[str, str]]) -> None:
         ):
             key = (
                 r["exp_id"], r["dataset"], r["n"], r["d"], r["k"],
-                r["init_method"], "0", r["seed"],
+                r["init_method"], r.get("max_iter", ""), "0", r["seed"],
             )
             if key in seq_ref:
                 seq_sse = seq_ref[key]
@@ -1382,7 +1389,10 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
         if getattr(args, "e07_auto_fallback", False) and e07_to:
             fb_runs = max(5, args.e07_fallback_runs)
             fb_cases: List[BenchCase] = []
-            if not any(c.exp_id == "E07" and c.variant == "seq" and c.max_iter == 5 for c in phase2_cases):
+            seq_permitted = (not args.variants) or ("seq" in args.variants)
+            if seq_permitted and not any(
+                c.exp_id == "E07" and c.variant == "seq" and c.max_iter == 5 for c in phase2_cases
+            ):
                 fb_cases.append(BenchCase(
                     problem="A2-KMeans", exp_id="E07", variant="seq",
                     input_path=e07_to[0].input_path, max_iter=5, threads=1,
@@ -1393,6 +1403,7 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
                     fb_cases.append(dataclasses.replace(
                         tc, max_iter=5, runs=fb_runs, warmup=max(1, args.warmup),
                     ))
+            validate_prerequisites(repo_root, fb_cases, env)
             errs_fb, _ = _run_case_batch(
                 fb_cases, repo_root, machine_id, args, env, flags_by_target,
                 git_commit, compiler, sse_dir, tmp_dir, "e07fb",
