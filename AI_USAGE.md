@@ -182,6 +182,42 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Trên Win11 MSYS2 UCRT64: `CR=0` trên 6 file, `default(none)` trên 11/11 `#pragma omp parallel`, `-DTARGET_SEQ`/`-DTARGET_MPI -fsyntax-only` OK, `mingw32-make -j4 seq seq_simd omp mpi debug`, `mingw32-make test` (9/9 PASS), `mingw32-make test_mpi` (`ranks=2,4` PASS), `OMP_THREAD_LIMIT={1,2}` + `OMP_DYNAMIC=TRUE` PASS, `mingw32-make -n asan/test_asan` exit `0`; `test_asan` thực thi trên Linux CI.
 - Commit/issue liên quan: Nhánh `duong` (`T22`)
 
+### D15
+- Thời gian: 2026-12-09
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T23`: xây dựng CLI `src/kmeans/main_kmeans.cpp`, harness `scripts/run_benchmarks.py`, bộ kiểm thử đầu cuối CLI/unit Python `tests/test_kmeans_cli_and_bench.py` và chạy thử `N=100k`.
+- Prompt hoặc tóm tắt prompt: Lập `/plan` bám sát `docs/interface_contract.md`, chốt lưu kết quả `smoke_n100k` ra thư mục tạm `build/smoke_results/` (chỉ commit `machine_a2_i5_13420h.json`) và mặc định `OMP_PROC_BIND=close`, `OMP_PLACES=cores` cho OpenMP; rà soát bằng `code-reviewer` + `test-engineer`.
+- Kết quả: Tạo mới `src/kmeans/main_kmeans.cpp`, `scripts/run_benchmarks.py`, `tests/test_kmeans_cli_and_bench.py`, `results/raw/machine_a2_i5_13420h.json`, cập nhật `.github/workflows/ci.yml` và ghi `AI_USAGE.md` (`D15`).
+- Phần đã sử dụng: CLI 26-key JSON & `--sse-log` theo thứ tự sau tính toán; harness thuần stdlib trích xuất CPU/RAM/OS/`_OPENMP`/Makefile flags, tính `rel_sse_diff_seq`, `TIMEOUT 120s`, và tổng hợp `median`/`IQR`/`std`/`speedup`/`Peak RSS`.
+- Chỉnh sửa của nhóm: Bắt và sửa bug từ review khi `TIMEOUT`/`ERROR_*` làm rỗng `n`/`d` gây tách nhóm `PARTIAL_TIMEOUT` (đọc header 24 byte qua `sha256_and_dims`), sửa ghi LF tường minh (`newline="\n"`) cho `machine_<id>.json` trên Windows, tách `E16` khỏi `--suite a2`, hỗ trợ `--warmup > 1` và mở rộng từ 10 lên 16 tests E2E/unit đạt `Verdict: Ship`.
+- Kiểm chứng: Trên Win11 MSYS2 UCRT64: `CR=0` trên toàn bộ file sửa/tạo, `py_compile` OK, `python tests/test_kmeans_cli_and_bench.py` (`16/16` OK), `mingw32-make test` (`9/9` PASS), `mingw32-make test_mpi` (`ranks=2,4` PASS), và chạy thử `smoke_n100k` (`36` dòng A2 + SSE logs) trên `electric_motor_n100000_d12.bin`; Linux CI kiểm chứng song song trên `duong`.
+- Commit/issue liên quan: Nhánh `duong` (`T23`)
+
+### D16
+- Thời gian: 2026-12-09
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T24` (Ca 1): gia cố script benchmark qua `/doubt-driven-development` và chạy Sweep 1 (`E05`) cùng Sweep 2 (`E06–E08`) trên máy chuẩn `a2_i5_13420h`.
+- Prompt hoặc tóm tắt prompt: Lập `/plan` kèm phản biện đối kháng `/doubt-driven-development` trước khi đo; gia cố `scripts/run_benchmarks.py` (`OMP_*` sanitization, `--p-opt auto` ưu tiên lõi vật lý nếu lệch `< 3%`, dừng sớm & fallback `E07`), cập nhật CI, chạy `E05–E08` (`1 nháp + 7 đo`) trên `i5-13420H` và rà soát `code-reviewer`.
+- Kết quả: Chạy xong toàn bộ `E05–E08` (`288` dòng thô trong `results/raw/a2_kmeans_runs.csv`, `36/36` nhóm `OK` với `num_runs=7` trong `results/summary/a2_summary.csv`, `results/raw/machine_a2_i5_13420h.json` tại SHA sạch `0ec608a`), chốt `p_opt=12` và ghi `AI_USAGE.md` (`D16`).
+- Phần đã sử dụng: `scripts/run_benchmarks.py` (`--p-opt auto`, `select_p_opt_from_e05`, `build_child_env`), `scripts/gen_large_synthetic.py` (sinh 2 tập `1M` `uniform`/`skewed` cho `E08`) và `tests/test_kmeans_cli_and_bench.py`.
+- Chỉnh sửa của nhóm: Trước khi đo tách commit gia cố `0ec608a` để tránh `-dirty`, bổ sung `--p-opt auto` (`omp_fused_padded_simd` ở `p=12` đạt `463.93 ms` nhanh hơn `p=8` `514.41 ms` khoảng `9.81%`) và dọn `OMP_*` rò rỉ; sau review `code-reviewer` thêm `max_iter` vào khóa `compute_rel_sse_diff_seq`, lọc `seq` theo `--variants` ở fallback `E07`, và chặn `NaN`/`Infinity` bằng `parse_constant` trong `run_single_invocation`.
+- Kiểm chứng: Trên `i5-13420H`: `E05–E08` đạt `36/36` nhóm `OK` (`7` lượt đo/nhóm, không `TIMEOUT` ở trần `120s`), `max(rel_sse_diff_seq) = 5.55e-14 < 1e-6`, `CR=0` trên toàn bộ tệp; chạy lại `py_compile`, `tests/test_kmeans_cli_and_bench.py` (`18/18` OK), `mingw32-make test` (`9/9` PASS) và `mingw32-make test_mpi` sau lần sửa cuối; kiểm chứng tiếp trên Linux CI nhánh `duong`.
+- Commit/issue liên quan: Nhánh `duong` (`T24`)
+
+### D17
+- Thời gian: 2026-12-10
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T25` (Ca 2): chạy Sweep 3 (`E09–E11`: `N`), Sweep 4 (`E12`: `D`), Sweep 5 (`E13`: `K` và `Peak RSS` / `O(pKD)`) cùng Sweep mở rộng `E16` (`D={8,32,64}` synthetic uniform) trên máy chuẩn `a2_i5_13420h` với `p_opt=12`.
+- Prompt hoặc tóm tắt prompt: Lập `/plan` kèm phản biện đối kháng `/doubt-driven-development`; gia cố `scripts/run_benchmarks.py` tránh ghi `machine_<id>.json` sớm gây `-dirty` khi lỗi prerequisite; phát hiện trôi E-core/EcoQoS ở lần chạy nền đầu tiên (`+42%` ở `seq`), bổ sung `--win-high-priority` (`HIGH_PRIORITY_CLASS`) và đo lại sạch trong điều kiện chuẩn, kèm bảng RAM `O(pKD)` và biểu đồ kiểm chứng trong `scratch/`.
+- Kết quả: Chạy xong toàn bộ `E09–E13` và `E16` tại SHA sạch `cbe0dc9` (`360` dòng thô mới, nâng `results/raw/a2_kmeans_runs.csv` lên `648` dòng và `results/summary/a2_summary.csv` lên `81` nhóm với `45/45` nhóm mới đạt `OK`, `num_runs=7`, bảo toàn nguyên vẹn `288` dòng `E05–E08`), cập nhật `results/raw/machine_a2_i5_13420h.json` và ghi `AI_USAGE.md` (`D17`).
+- Phần đã sử dụng: `scripts/run_benchmarks.py` (`--p-opt 12 --append --win-high-priority`, `resolve_win_creationflags`, `write_machine_metadata`), `scripts/gen_large_synthetic.py` (sinh `synthetic_uniform_n1000000_d{8,32,64}_k32.bin`) và `tests/test_kmeans_cli_and_bench.py`.
+- Chỉnh sửa của nhóm: Sau phản biện `/doubt-driven-development` tách 2 prep commit sạch (`59f2eb7`, `cbe0dc9`) trước khi đo; phát hiện & loại bỏ hiện tượng Windows 11 đẩy tiến trình nền đơn luồng sang E-core (`iqr` `E13 K=128 seq_simd` giảm từ `7057 ms` xuống `174 ms`, `E16 D=64 seq` từ `8414 ms` xuống `67 ms`); đối chiếu `Peak RSS` (`15.3–502.1 MiB`) với cấp phát `O(pKD)` (`9.8–156.0 KiB`) và tính `GB/s` dẫn xuất cho `E16` mà không phá lược đồ 35/39 cột.
+- Kiểm chứng: Trên `i5-13420H` (`cbe0dc9`): `E05–E08` nguyên vẹn `100%`, `E09–E13 + E16` đạt `45/45` nhóm `OK`, `max(rel_sse_diff_seq) = 2.91e-14 < 1e-6`, `bin_sha256` khớp `electric_motor_stats.json`, `CR=0`; kiểm tra lại `py_compile`, `tests/test_kmeans_cli_and_bench.py`, `mingw32-make test`, `mingw32-make test_mpi` và Linux CI trên nhánh `duong`.
+- Commit/issue liên quan: Nhánh `duong` (`T25`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1
