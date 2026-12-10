@@ -218,6 +218,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Trên `i5-13420H` (`cbe0dc9`): `E05–E08` nguyên vẹn `100%`, `E09–E13 + E16` đạt `45/45` nhóm `OK`, `max(rel_sse_diff_seq) = 2.91e-14 < 1e-6`, `bin_sha256` khớp `electric_motor_stats.json`, `CR=0`; kiểm tra lại `py_compile`, `tests/test_kmeans_cli_and_bench.py`, `mingw32-make test`, `mingw32-make test_mpi` và Linux CI trên nhánh `duong`.
 - Commit/issue liên quan: Nhánh `duong` (`T25`)
 
+### D18
+- Thời gian: 2026-12-10
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T26` (Ca 3): chạy `E14` (tốc độ khởi tạo `init_kmeanspp` tuần tự vs song song) và `E15` (Sweep 6 chất lượng hội tụ `5` seeds `42..46`, `tol=1e-6`, `max_iter=100`, `--sse-log`) trên máy chuẩn `a2_i5_13420h`.
+- Prompt hoặc tóm tắt prompt: Lập `/plan` theo `docs/interface_contract.md` kèm phản biện đối kháng `/doubt-driven-development`; giữ nguyên mã nguồn tại `3d4ed25`, build tuần tự tránh race `MKDIR_P`, chạy `E14 + E15` (`1 nháp + 7 đo`, `--p-opt 12 --append --win-high-priority`), audit `140` file SSE log, bảng Speedup `t_init` và `time-to-quality` theo từng `seed`.
+- Kết quả: Chạy xong `E14` (`96` dòng mới, `12` nhóm summary `num_runs=7`) và `E15` (`160` dòng mới, `4` nhóm summary gộp `5` seeds với `num_runs=35`, kèm `140` file CSV trong `results/raw/sse/`) tại SHA sạch `3d4ed25`, nâng `results/raw/a2_kmeans_runs.csv` lên `904` dòng (bảo toàn `100%` `648` dòng cũ) và `results/summary/a2_summary.csv` lên `97` nhóm; cập nhật `results/raw/machine_a2_i5_13420h.json` và `AI_USAGE.md` (`D18`).
+- Phần đã sử dụng: `scripts/run_benchmarks.py` (`--exp E14 E15 --p-opt 12 --append --win-high-priority`), `src/kmeans/kmeans_init.cpp` (`init_kmeanspp`), `src/kmeans/sse_log.hpp` (`--sse-log`) và `tests/test_kmeans_cli_and_bench.py`.
+- Chỉnh sửa của nhóm: Qua `/doubt-driven-development` phát hiện và tách bảng kiểm chứng riêng cho `E14` Speedup thực tế trên `t_init_ms` (`2.15x–3.09x` vs `seq`; `2.20x–3.02x` vs `omp p=1`) thay cho `speedup_vs_seq_median` trên `t_compute` của `1` vòng Lloyd (`5.12x–5.67x`), đồng thời lập bảng `E15` chi tiết theo từng `seed` báo cáo trạng thái `converged` (`forgy` hội tụ cả `5/5` seeds ở `66–90` vòng; `kmeanspp` đạt SSE thấp hơn nhưng chạm trần `max_iter=100` ở seeds `42, 46`) và `time-to-quality` (tính từ `t_init + t_compute`).
+- Kiểm chứng: Trên `i5-13420H` (`3d4ed25`): `648` dòng `E05–E13, E16` nguyên vẹn `100%`, `256` dòng mới `E14 + E15` đạt `OK`, `140/140` file `results/raw/sse/*.csv` đạt `CR=0`, `17` cột, khớp `iters_done`/`final_sse` và `0` bước không đơn điệu; kiểm tra lại `CR=0` trên toàn bộ `144` file, `py_compile`, `tests/test_kmeans_cli_and_bench.py`, `mingw32-make test`, `mingw32-make test_mpi` tại `3d4ed25` trước khi đẩy lên `duong` để chạy Linux CI.
+- Commit/issue liên quan: Nhánh `duong` (`T26`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1
