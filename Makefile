@@ -66,8 +66,11 @@ TEST_KMEANS_BASE_READY := $(if $(filter 4,$(words $(wildcard $(TEST_KMEANS_BASE_
 TEST_KMEANS_SRCS  := tests/test_kmeans.cpp src/kmeans/kmeans_init.cpp src/kmeans/kmeans_seq.cpp src/kmeans/kmeans_seq_simd.cpp src/kmeans/kmeans_omp.cpp
 TEST_KMEANS_READY := $(if $(filter 5,$(words $(wildcard $(TEST_KMEANS_SRCS)))),1,)
 
-TEST_MPI_SRCS    := tests/test_mpi.cpp src/dot/dot_mpi.cpp src/kmeans/kmeans_mpi.cpp src/kmeans/kmeans_init.cpp
-TEST_MPI_READY   := $(if $(filter 4,$(words $(wildcard $(TEST_MPI_SRCS)))),1,)
+TEST_KMEANS_MPI_SRCS  := tests/test_mpi.cpp src/kmeans/kmeans_mpi.cpp src/kmeans/kmeans_init.cpp src/kmeans/kmeans_seq.cpp
+TEST_KMEANS_MPI_READY := $(if $(filter 4,$(words $(wildcard $(TEST_KMEANS_MPI_SRCS)))),1,)
+TEST_MPI_READY        := $(TEST_KMEANS_MPI_READY)
+TEST_MPI_MAIN_OBJ     := $(if $(DOT_MPI_READY),build/test_mpi/tests/test_mpi_all.o,build/test_mpi/tests/test_mpi_kmeans.o)
+TEST_MPI_OBJS         := $(TEST_MPI_MAIN_OBJ) build/test_mpi/src/kmeans/kmeans_mpi.o build/test_mpi/src/kmeans/kmeans_init.o build/test/kmeans/kmeans_seq.o $(if $(DOT_MPI_READY),build/test_mpi/src/dot/dot_mpi.o,)
 
 SEQ_TARGETS := \
     $(if $(DOT_CLI_READY),bin/seq/dot_cli$(EXE),) \
@@ -181,11 +184,19 @@ bin/test/test_common_mpi$(EXE): build/mpi/tests/test_common_mpi.o
 	@$(call MKDIR_P,$(@D))
 	$(MPICXX) $^ -o $@ $(LDFLAGS_MPI)
 
+build/test_mpi/tests/test_mpi_kmeans.o: tests/test_mpi.cpp
+	@$(call MKDIR_P,$(@D))
+	$(MPICXX) $(CXXFLAGS_MPI) -c $< -o $@
+
+build/test_mpi/tests/test_mpi_all.o: tests/test_mpi.cpp
+	@$(call MKDIR_P,$(@D))
+	$(MPICXX) $(CXXFLAGS_MPI) -DHAS_DOT_MPI -c $< -o $@
+
 build/test_mpi/%.o: %.cpp
 	@$(call MKDIR_P,$(@D))
 	$(MPICXX) $(CXXFLAGS_MPI) -c $< -o $@
 
-bin/test/test_mpi$(EXE): $(patsubst %.cpp,build/test_mpi/%.o,$(TEST_MPI_SRCS))
+bin/test/test_mpi$(EXE): $(TEST_MPI_OBJS)
 	@$(call MKDIR_P,$(@D))
 	$(MPICXX) $^ -o $@ $(LDFLAGS_MPI)
 
@@ -313,7 +324,7 @@ endif
 
 ifneq ($(IS_CMD),)
 define RUN_MPI_BIN
-	where mpiexec >nul 2>&1 & if not errorlevel 1 ( mpiexec -n 2 $(subst /,\,$(1)) && mpiexec -n 4 $(subst /,\,$(1)) ) else ( if exist "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" ( call "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" -n 2 $(subst /,\,$(1)) && call "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" -n 4 $(subst /,\,$(1)) ) else ( echo [SKIP] mpiexec not found - skipping runtime execution ) )
+	setlocal & (if exist "C:\msys64\ucrt64\bin" set "PATH=C:\msys64\ucrt64\bin;%PATH%") & where mpiexec >nul 2>&1 & if not errorlevel 1 ( mpiexec -n 1 $(subst /,\,$(1)) && mpiexec -n 2 $(subst /,\,$(1)) && mpiexec -n 4 $(subst /,\,$(1)) ) else ( if exist "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" ( call "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" -n 1 $(subst /,\,$(1)) && call "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" -n 2 $(subst /,\,$(1)) && call "C:\Program Files\Microsoft MPI\Bin\mpiexec.exe" -n 4 $(subst /,\,$(1)) ) else ( echo [SKIP] mpiexec not found - skipping runtime execution ) )
 endef
 else
 define RUN_MPI_BIN
@@ -322,7 +333,11 @@ define RUN_MPI_BIN
 		MPIEXEC_BIN="C:/Program Files/Microsoft MPI/Bin/mpiexec.exe"; \
 	fi; \
 	if [ -n "$$MPIEXEC_BIN" ]; then \
-		"$$MPIEXEC_BIN" -n 2 ./$(1) && "$$MPIEXEC_BIN" -n 4 ./$(1); \
+		if [ "$(OS)" = "Windows_NT" ] && [ -d "/c/msys64/ucrt64/bin" ]; then \
+			PATH="/c/msys64/ucrt64/bin:$$PATH" "$$MPIEXEC_BIN" -n 1 ./$(1) && PATH="/c/msys64/ucrt64/bin:$$PATH" "$$MPIEXEC_BIN" -n 2 ./$(1) && PATH="/c/msys64/ucrt64/bin:$$PATH" "$$MPIEXEC_BIN" -n 4 ./$(1); \
+		else \
+			"$$MPIEXEC_BIN" -n 1 ./$(1) && "$$MPIEXEC_BIN" -n 2 ./$(1) && "$$MPIEXEC_BIN" -n 4 ./$(1); \
+		fi; \
 	else \
 		echo "[SKIP] mpiexec not found; skipping runtime execution"; \
 	fi

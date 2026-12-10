@@ -10,8 +10,12 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iomanip>
+#include <iostream>
 #include <limits>
+#include <locale>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace ttss_kmeans::detail {
@@ -115,6 +119,65 @@ inline void finalize_kmeans_metrics(KMeansResult& res, double compute_ms) noexce
                           ? (res.t_compute_ms / static_cast<double>(res.iters_done))
                           : 0.0;
     res.peak_rss_bytes = memory::get_peak_rss_bytes();
+}
+
+inline void print_kmeans_json(std::ostream& os,
+                              const KMeansConfig& cfg,
+                              const std::string& schedule,
+                              const KMeansResult& r) {
+    os.imbue(std::locale::classic());
+    os << "{\n"
+       << "  \"problem\": \"A2-KMeans\",\n"
+       << "  \"variant\": \"" << to_string(cfg.variant) << "\",\n"
+       << "  \"init_method\": \"" << to_string(cfg.init_method) << "\",\n"
+       << "  \"init_parallel\": " << (cfg.init_parallel ? "true" : "false") << ",\n"
+       << "  \"mode\": \"" << to_string(cfg.mode) << "\",\n"
+       << "  \"max_iter\": " << cfg.max_iter << ",\n"
+       << std::defaultfloat << std::setprecision(17)
+       << "  \"tol\": " << cfg.tol << ",\n"
+       << "  \"schedule\": \"" << schedule << "\",\n"
+       << "  \"chunk\": " << cfg.chunk << ",\n"
+       << "  \"n\": " << r.n << ",\n"
+       << "  \"d\": " << r.d << ",\n"
+       << "  \"k\": " << r.k << ",\n"
+       << "  \"threads\": " << cfg.threads << ",\n"
+       << "  \"seed\": " << cfg.seed << ",\n"
+       << "  \"iters_done\": " << r.iters_done << ",\n"
+       << "  \"converged\": " << (r.converged ? "true" : "false") << ",\n"
+       << std::fixed << std::setprecision(6)
+       << "  \"t_io_ms\": " << r.t_io_ms << ",\n"
+       << "  \"t_init_ms\": " << r.t_init_ms << ",\n"
+       << "  \"t_assign_ms\": " << r.t_assign_ms << ",\n"
+       << "  \"t_update_ms\": " << r.t_update_ms << ",\n"
+       << "  \"t_comm_ms\": " << r.t_comm_ms << ",\n"
+       << "  \"t_compute_ms\": " << r.t_compute_ms << ",\n"
+       << "  \"t_total_ms\": " << r.t_total_ms << ",\n"
+       << "  \"ms_per_iter\": " << r.ms_per_iter << ",\n"
+       << std::defaultfloat << std::setprecision(17)
+       << "  \"final_sse\": " << r.final_sse << ",\n"
+       << "  \"peak_rss_bytes\": " << r.peak_rss_bytes << "\n"
+       << "}\n";
+}
+
+inline void print_kmeans_summary(std::ostream& os,
+                                 const KMeansConfig& cfg,
+                                 const KMeansResult& r) {
+    os.imbue(std::locale::classic());
+    os << "variant=" << to_string(cfg.variant)
+       << " n=" << r.n
+       << " d=" << r.d
+       << " k=" << r.k
+       << " threads=" << cfg.threads
+       << " iters_done=" << r.iters_done
+       << " converged=" << (r.converged ? "true" : "false")
+       << std::defaultfloat << std::setprecision(17)
+       << " final_sse=" << r.final_sse
+       << std::fixed << std::setprecision(6)
+       << " t_io_ms=" << r.t_io_ms
+       << " t_init_ms=" << r.t_init_ms
+       << " t_compute_ms=" << r.t_compute_ms
+       << " t_total_ms=" << r.t_total_ms
+       << " peak_rss_bytes=" << r.peak_rss_bytes << '\n';
 }
 
 } // namespace ttss_kmeans::detail

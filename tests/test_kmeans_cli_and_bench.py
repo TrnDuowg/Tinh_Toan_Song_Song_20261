@@ -38,7 +38,8 @@ EXPECTED_JSON_KEYS = {
 
 def cli_exe(target: str) -> Path:
     suffix = ".exe" if sys.platform == "win32" else ""
-    return REPO_ROOT / "bin" / target / f"kmeans_cli{suffix}"
+    name = "kmeans_mpi_cli" if target == "mpi" else "kmeans_cli"
+    return REPO_ROOT / "bin" / target / f"{name}{suffix}"
 
 
 def write_raw_bin(path: Path, magic: bytes, version: int, n: int, d: int, values: list[float]) -> None:
@@ -61,6 +62,9 @@ class KMeansCliE2ETest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.env = rb.ensure_runtime_env()
+        if sys.platform != "win32":
+            cls.env.setdefault("OMPI_MCA_rmaps_base_oversubscribe", "1")
+            cls.env.setdefault("PRTE_MCA_rmaps_default_mapping_policy", ":oversubscribe")
 
     def require_target(self, target: str) -> None:
         path = cli_exe(target)
@@ -71,6 +75,23 @@ class KMeansCliE2ETest(unittest.TestCase):
         self.require_target(target)
         return subprocess.run(
             [str(cli_exe(target)), *args],
+            cwd=REPO_ROOT,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=30,
+            check=False,
+        )
+
+    def run_mpi_cli(self, np: int, args: list[str]) -> subprocess.CompletedProcess[str]:
+        self.require_target("mpi")
+        try:
+            mpiexec = rb.find_mpiexec(self.env)
+        except FileNotFoundError:
+            self.skipTest("mpiexec not found")
+        return subprocess.run(
+            [mpiexec, "-n", str(np), str(cli_exe("mpi")), *args],
             cwd=REPO_ROOT,
             env=self.env,
             capture_output=True,
@@ -96,6 +117,7 @@ class KMeansCliE2ETest(unittest.TestCase):
         k: int,
         threads: int,
         seed: int,
+        allow_nonzero_comm: bool = False,
     ) -> None:
         self.assertEqual(set(data.keys()), EXPECTED_JSON_KEYS)
         for int_key in ("max_iter", "chunk", "n", "d", "k", "threads", "seed", "iters_done", "peak_rss_bytes"):
@@ -124,7 +146,8 @@ class KMeansCliE2ETest(unittest.TestCase):
         self.assertEqual(data["k"], k)
         self.assertEqual(data["threads"], threads)
         self.assertEqual(data["seed"], seed)
-        self.assertEqual(float(data["t_comm_ms"]), 0.0)
+        if not allow_nonzero_comm:
+            self.assertEqual(float(data["t_comm_ms"]), 0.0)
         self.assertGreater(data["peak_rss_bytes"], 0)
         self.assertAlmostEqual(
             float(data["t_total_ms"]),
@@ -394,6 +417,67 @@ class KMeansCliE2ETest(unittest.TestCase):
                     "--input", str(p), "--variant", "seq", "--k", "2", "--json",
                 ])
                 self.assertEqual(proc.returncode, 3, msg=f"expected exit 3 for {p.name}, got {proc.returncode}: {proc.stderr}")
+                self.assertEqual(proc.stdout, "")
+
+    def test_mpi_cli_json_sse_log_and_exit_codes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            sse_path = tdir / "mpi_sse.csv"
+
+            for np_val in (1, 2):
+                sse_path.write_text("stale,header,col3,col4\n" + ("1,9999.123456789,10,1.5\n" * 40), encoding="utf-8")
+                proc = self.run_mpi_cli(np_val, [
+                    f"--input={SAMPLE_BIN}",
+                    "--variant=mpi",
+                    "--k=8",
+                    "--n=400",
+                    "--d=6",
+                    "--init=forgy",
+                    "--init-omp=0",
+                    "--mode=fixed_iter",
+                    "--max-iter=3",
+                    "--tol=1e-6",
+                    "--seed=42",
+                    f"--threads={np_val}",
+                    "--schedule=dynamic",
+                    "--chunk=4",
+                    f"--sse-log={sse_path}",
+                    "--json",
+                ])
+                self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+                data = strict_json_loads(proc.stdout)
+                self.assert_valid_json_payload(
+                    data, "mpi", "forgy", False, "fixed_iter", 3, 1e-6,
+                    "mpi", 0, 400, 6, 8, np_val, 42, allow_nonzero_comm=True,
+                )
+                self.assertEqual(data["iters_done"], 3)
+                lines = sse_path.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(len(lines), 4)
+                self.assertAlmostEqual(float(lines[-1].split(",")[1]), float(data["final_sse"]), places=9)
+
+            proc_txt = self.run_mpi_cli(2, [
+                "--input", str(SAMPLE_BIN), "--variant", "mpi", "--k", "4", "--max-iter", "2", "--threads", "1",
+            ])
+            self.assertEqual(proc_txt.returncode, 0, msg=proc_txt.stderr)
+            self.assertEqual(proc_txt.stdout.count("variant=mpi"), 1)
+            self.assertIn("threads=2", proc_txt.stdout)
+
+            bad_nan = tdir / "mpi_nan.bin"
+            write_raw_bin(bad_nan, b"TTSS", 1, 2, 2, [0.0, math.nan, 1.0, 1.0])
+
+            err_cases = [
+                (1, ["--input", str(tdir / "missing.bin"), "--variant", "mpi", "--k", "2", "--json"]),
+                (1, ["--input", str(SAMPLE_BIN), "--variant", "mpi", "--k", "4", "--max-iter", "1",
+                     "--sse-log", str(tdir / "missing_dir" / "sse.csv"), "--json"]),
+                (2, ["--input", str(SAMPLE_BIN), "--variant", "seq", "--k", "4"]),
+                (2, ["--input", str(SAMPLE_BIN), "--variant", "mpi", "--k", "4", "--init-omp", "1"]),
+                (2, ["--input", str(SAMPLE_BIN), "--variant", "mpi", "--k", "4", "--threads", "99"]),
+                (2, ["--input", str(SAMPLE_BIN), "--variant", "mpi", "--k", "5000"]),
+                (3, ["--input", str(bad_nan), "--variant", "mpi", "--k", "2", "--json"]),
+            ]
+            for expected_rc, args in err_cases:
+                proc = self.run_mpi_cli(2, args)
+                self.assertEqual(proc.returncode, expected_rc, msg=f"args={args} stderr={proc.stderr}")
                 self.assertEqual(proc.stdout, "")
 
 

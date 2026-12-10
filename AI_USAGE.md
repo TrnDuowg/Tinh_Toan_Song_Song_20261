@@ -230,6 +230,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Trên `i5-13420H` (`3d4ed25`): `648` dòng `E05–E13, E16` nguyên vẹn `100%`, `256` dòng mới `E14 + E15` đạt `OK`, `140/140` file `results/raw/sse/*.csv` đạt `CR=0`, `17` cột, khớp `iters_done`/`final_sse` và `0` bước không đơn điệu; kiểm tra lại `CR=0` trên toàn bộ `144` file, `py_compile`, `tests/test_kmeans_cli_and_bench.py`, `mingw32-make test`, `mingw32-make test_mpi` tại `3d4ed25` trước khi đẩy lên `duong` để chạy Linux CI.
 - Commit/issue liên quan: Nhánh `duong` (`T26`)
 
+### D19
+- Thời gian: 2026-12-10
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T39`: cài đặt `src/kmeans/kmeans_mpi.cpp`, CLI `src/kmeans/main_kmeans_mpi.cpp` (`bin/mpi/kmeans_mpi_cli`) và bộ kiểm thử MPI đa tiến trình `tests/test_mpi.cpp` (kèm E2E MPI trong `tests/test_kmeans_cli_and_bench.py`).
+- Prompt hoặc tóm tắt prompt: Lập `/plan` theo `docs/interface_contract.md` kèm phản biện đối kháng `/doubt-driven-development`; xử lý đồng bộ ngoại lệ 2 chặng (`init_centroids` tràn `1e200`, `nullptr`, `variant != Mpi`), đồng bộ `stop_flag` từ Rank 0 ở mode `tol`, đo `t_comm_ms` và tổng `Peak RSS` qua `MPI_Reduce` trên `p` tiến trình, tách `test_mpi` khỏi `T38` (`dot_mpi.cpp`) trong `Makefile`, triển khai theo TDD (Red trước Green) và rà soát qua `code-reviewer`.
+- Kết quả: Tạo mới `src/kmeans/kmeans_mpi.cpp`, `src/kmeans/main_kmeans_mpi.cpp`, `tests/test_mpi.cpp`; cập nhật `Makefile`, `src/kmeans/kmeans_common.hpp`, `src/kmeans/main_kmeans.cpp`, `tests/test_kmeans_cli_and_bench.py` và ghi `AI_USAGE.md` (`D19`).
+- Phần đã sử dụng: `run_kmeans_mpi` (`MPI_Scatterv` dùng `MPI_Type_contiguous` bọc RAII `MpiDatatypeGuard`, `MPI_Allreduce` cho `sums` / `counts+changed` / `sse`, `MPI_Gatherv(labels)`, `MPI_Reduce(SUM)` cho `peak_rss_bytes`), `main_kmeans_mpi.cpp` (`MpiSessionGuard`, đồng bộ `io_exit` và `final_exit` sau `--sse-log`), và suite `tests/test_mpi.cpp`.
+- Chỉnh sửa của nhóm: Sau phản biện `/doubt-driven-development` và rà soát của `code-reviewer`: thêm tách `.o` (`test_mpi_kmeans.o` / `test_mpi_all.o -DHAS_DOT_MPI`) + liên kết `build/test/kmeans/kmeans_seq.o` (`CXXFLAGS_SEQ`) trong `Makefile`, tự động ưu tiên `C:\msys64\ucrt64\bin` trong `RUN_MPI_BIN` trên Windows và chạy đủ `1, 2, 4` rank; vá `MpiDatatypeGuard` giải phóng `type_` nếu `MPI_Type_commit` lỗi, bỏ trích dẫn nhiệm vụ `(T39)` trong comment, bổ sung test `--threads={np_val}`, `stale --sse-log`, `K=0`, `initial_centroids` sai kích thước và `Tol` chưa hội tụ.
+- Kiểm chứng: Clean build `mingw32-make clean && mingw32-make seq seq_simd omp mpi debug` PASS (không cảnh báo); `mingw32-make test` (9/9 binary) PASS; `mingw32-make test_mpi` PASS cả `test_common_mpi` lẫn `test_mpi` ở `ranks = 1, 2, 4`; `python -m py_compile scripts/*.py tests/*.py` OK; `python tests/test_kmeans_cli_and_bench.py -v` PASS `19/19` tests (gồm E2E `kmeans_mpi_cli` ở `p = 1, 2` và exit codes `1/2/3`); kiểm tra `CRLF = False` trên mọi tệp sửa/tạo; ASan/UBSan và OpenMPI `ubuntu-latest` chạy trên GitHub Actions CI khi push.
+- Commit/issue liên quan: Nhánh `duong` (`T39`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1
