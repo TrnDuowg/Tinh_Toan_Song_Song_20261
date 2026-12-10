@@ -50,5 +50,44 @@ class TestData(unittest.TestCase):
             pr.select(bad, "E07")
 
 
+class TestPerf(unittest.TestCase):
+    def test_series_has_one_row_per_x(self):
+        s = pr.series(pr.select(SUMMARY, "E05", variant="omp_thread_local"), "threads")
+        self.assertEqual([r["threads"] for r in s["omp_thread_local"]], ["1", "2", "4", "8", "12"])
+        with self.assertRaises(ValueError):  # 2 datasets x 3 schedules share one p
+            pr.series(pr.select(SUMMARY, "E08"), "threads")
+
+    def test_every_variant_has_its_own_color(self):
+        self.assertEqual(
+            set(pr.VARIANT_COLORS),
+            {"seq", "seq_simd", "omp_critical", "omp_atomic", "omp_thread_local", "omp_fused_padded_simd"},
+        )
+        self.assertEqual(len(set(pr.VARIANT_COLORS.values())), 6)
+
+    def test_errorbar_is_delta_from_median(self):
+        row = {"t_compute_median_ms": "10", "t_compute_min_ms": "8", "t_compute_max_ms": "15"}
+        self.assertEqual(pr.spread([row]), [[2.0], [5.0]])
+
+    def test_perf_figures_written(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "not" / "yet" / "there"
+            for fn in (pr.plot_scaling, pr.plot_schedule, pr.plot_contention, pr.plot_sweep_n,
+                       pr.plot_sweep_d, pr.plot_sweep_k, pr.plot_sweep_d_synth, pr.plot_rss):
+                self.assertGreater(fn(SUMMARY, out_dir).stat().st_size, 10_000, fn.__name__)
+
+    def test_tables_use_csv_values(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "new_dir" / "t.md"
+            pr.write_tables(SUMMARY, RAW, out)
+            data = out.read_bytes()
+        self.assertNotIn(b"\r", data)
+        text = data.decode("utf-8")
+        for exp in ("E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E16"):
+            self.assertIn(exp, text)
+        self.assertIn("463.9", text)  # E05 fused p=12, t_compute median
+        self.assertIn("105.3", text)  # Peak RSS MiB
+        self.assertIn("synthetic_skewed_n1000000_d12_k32", text)  # E08
+
+
 if __name__ == "__main__":
     unittest.main()
