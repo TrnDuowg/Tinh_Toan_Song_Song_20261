@@ -740,6 +740,29 @@ class RunBenchmarksUnitTest(unittest.TestCase):
             rb.run_single_invocation(["x"], {}, "A2-KMeans", 1.0, REPO_ROOT)
             self.assertNotIn("creationflags", mocked_run_default.call_args.kwargs)
 
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "results"
+            e09_case = rb.BenchCase(
+                problem="A2-KMeans", exp_id="E09", variant="seq", input_path=str(SAMPLE_BIN), threads=1,
+            )
+            seen_flags = []
+
+            def spy_invoke(cmd, env, expected_problem, timeout_sec, cwd, creationflags=0):
+                seen_flags.append(creationflags)
+                return "TIMEOUT", None, "to"
+
+            with mock.patch.object(rb, "build_experiments", return_value=[e09_case]), \
+                 mock.patch.object(rb.sys, "platform", "win32"), \
+                 mock.patch.object(rb.subprocess, "HIGH_PRIORITY_CLASS", 0x80, create=True), \
+                 mock.patch.object(rb, "run_single_invocation", side_effect=spy_invoke):
+                rc_hp = rb.main([
+                    "--machine-id", "box", "--exp", "E09", "--p-opt", "12",
+                    "--runs", "1", "--warmup", "0", "--win-high-priority",
+                    "--out-dir", str(out_dir),
+                ])
+            self.assertEqual(rc_hp, 0)
+            self.assertEqual(seen_flags, [0x80])
+
     def test_allocate_sse_path_disambiguation_and_append(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
@@ -840,7 +863,7 @@ class RunBenchmarksUnitTest(unittest.TestCase):
                         out.append(rb.BenchCase(problem="A2-KMeans", exp_id="E07", variant="omp_critical", input_path=str(SAMPLE_BIN), max_iter=e07_max_iter, threads=p_opt))
                 return out
 
-            def fake_invoke(cmd, env, expected_problem, timeout_sec, cwd):
+            def fake_invoke(cmd, env, expected_problem, timeout_sec, cwd, creationflags=0):
                 variant = cmd[cmd.index("--variant") + 1]
                 threads = int(cmd[cmd.index("--threads") + 1])
                 max_iter = int(cmd[cmd.index("--max-iter") + 1])

@@ -478,7 +478,7 @@ def run_single_invocation(
 ) -> Tuple[str, Optional[Dict[str, object]], str]:
     try:
         run_kwargs: Dict[str, object] = {}
-        if creationflags:
+        if creationflags and sys.platform == "win32":
             run_kwargs["creationflags"] = creationflags
         proc = subprocess.run(
             list(cmd),

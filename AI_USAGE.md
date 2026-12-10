@@ -206,6 +206,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Trên `i5-13420H`: `E05–E08` đạt `36/36` nhóm `OK` (`7` lượt đo/nhóm, không `TIMEOUT` ở trần `120s`), `max(rel_sse_diff_seq) = 5.55e-14 < 1e-6`, `CR=0` trên toàn bộ tệp; chạy lại `py_compile`, `tests/test_kmeans_cli_and_bench.py` (`18/18` OK), `mingw32-make test` (`9/9` PASS) và `mingw32-make test_mpi` sau lần sửa cuối; kiểm chứng tiếp trên Linux CI nhánh `duong`.
 - Commit/issue liên quan: Nhánh `duong` (`T24`)
 
+### D17
+- Thời gian: 2026-12-10
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T25` (Ca 2): chạy Sweep 3 (`E09–E11`: `N`), Sweep 4 (`E12`: `D`), Sweep 5 (`E13`: `K` và `Peak RSS` / `O(pKD)`) cùng Sweep mở rộng `E16` (`D={8,32,64}` synthetic uniform) trên máy chuẩn `a2_i5_13420h` với `p_opt=12`.
+- Prompt hoặc tóm tắt prompt: Lập `/plan` kèm phản biện đối kháng `/doubt-driven-development`; gia cố `scripts/run_benchmarks.py` tránh ghi `machine_<id>.json` sớm gây `-dirty` khi lỗi prerequisite; phát hiện trôi E-core/EcoQoS ở lần chạy nền đầu tiên (`+42%` ở `seq`), bổ sung `--win-high-priority` (`HIGH_PRIORITY_CLASS`) và đo lại sạch trong điều kiện chuẩn, kèm bảng RAM `O(pKD)` và biểu đồ kiểm chứng trong `scratch/`.
+- Kết quả: Chạy xong toàn bộ `E09–E13` và `E16` tại SHA sạch `cbe0dc9` (`360` dòng thô mới, nâng `results/raw/a2_kmeans_runs.csv` lên `648` dòng và `results/summary/a2_summary.csv` lên `81` nhóm với `45/45` nhóm mới đạt `OK`, `num_runs=7`, bảo toàn nguyên vẹn `288` dòng `E05–E08`), cập nhật `results/raw/machine_a2_i5_13420h.json` và ghi `AI_USAGE.md` (`D17`).
+- Phần đã sử dụng: `scripts/run_benchmarks.py` (`--p-opt 12 --append --win-high-priority`, `resolve_win_creationflags`, `write_machine_metadata`), `scripts/gen_large_synthetic.py` (sinh `synthetic_uniform_n1000000_d{8,32,64}_k32.bin`) và `tests/test_kmeans_cli_and_bench.py`.
+- Chỉnh sửa của nhóm: Sau phản biện `/doubt-driven-development` tách 2 prep commit sạch (`59f2eb7`, `cbe0dc9`) trước khi đo; phát hiện & loại bỏ hiện tượng Windows 11 đẩy tiến trình nền đơn luồng sang E-core (`iqr` `E13 K=128 seq_simd` giảm từ `7057 ms` xuống `174 ms`, `E16 D=64 seq` từ `8414 ms` xuống `67 ms`); đối chiếu `Peak RSS` (`15.3–502.1 MiB`) với cấp phát `O(pKD)` (`9.8–156.0 KiB`) và tính `GB/s` dẫn xuất cho `E16` mà không phá lược đồ 35/39 cột.
+- Kiểm chứng: Trên `i5-13420H` (`cbe0dc9`): `E05–E08` nguyên vẹn `100%`, `E09–E13 + E16` đạt `45/45` nhóm `OK`, `max(rel_sse_diff_seq) = 2.91e-14 < 1e-6`, `bin_sha256` khớp `electric_motor_stats.json`, `CR=0`; kiểm tra lại `py_compile`, `tests/test_kmeans_cli_and_bench.py`, `mingw32-make test`, `mingw32-make test_mpi` và Linux CI trên nhánh `duong`.
+- Commit/issue liên quan: Nhánh `duong` (`T25`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1
