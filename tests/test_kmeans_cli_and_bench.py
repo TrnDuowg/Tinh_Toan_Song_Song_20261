@@ -733,9 +733,14 @@ class RunBenchmarksUnitTest(unittest.TestCase):
              mock.patch.object(rb.subprocess, "HIGH_PRIORITY_CLASS", 0x80, create=True):
             self.assertEqual(rb.resolve_win_creationflags(True), 0x80)
 
-        with mock.patch.object(rb.subprocess, "run", return_value=bad_rc) as mocked_run:
+        with mock.patch.object(rb.sys, "platform", "win32"), \
+             mock.patch.object(rb.subprocess, "run", return_value=bad_rc) as mocked_run:
             rb.run_single_invocation(["x"], {}, "A2-KMeans", 1.0, REPO_ROOT, creationflags=0x80)
             self.assertEqual(mocked_run.call_args.kwargs.get("creationflags"), 0x80)
+        with mock.patch.object(rb.sys, "platform", "linux"), \
+             mock.patch.object(rb.subprocess, "run", return_value=bad_rc) as mocked_run_linux:
+            rb.run_single_invocation(["x"], {}, "A2-KMeans", 1.0, REPO_ROOT, creationflags=0x80)
+            self.assertNotIn("creationflags", mocked_run_linux.call_args.kwargs)
         with mock.patch.object(rb.subprocess, "run", return_value=bad_rc) as mocked_run_default:
             rb.run_single_invocation(["x"], {}, "A2-KMeans", 1.0, REPO_ROOT)
             self.assertNotIn("creationflags", mocked_run_default.call_args.kwargs)
@@ -752,8 +757,7 @@ class RunBenchmarksUnitTest(unittest.TestCase):
                 return "TIMEOUT", None, "to"
 
             with mock.patch.object(rb, "build_experiments", return_value=[e09_case]), \
-                 mock.patch.object(rb.sys, "platform", "win32"), \
-                 mock.patch.object(rb.subprocess, "HIGH_PRIORITY_CLASS", 0x80, create=True), \
+                 mock.patch.object(rb, "resolve_win_creationflags", side_effect=lambda flag: 0x80 if flag else 0) as mocked_flags, \
                  mock.patch.object(rb, "run_single_invocation", side_effect=spy_invoke):
                 rc_hp = rb.main([
                     "--machine-id", "box", "--exp", "E09", "--p-opt", "12",
@@ -761,6 +765,7 @@ class RunBenchmarksUnitTest(unittest.TestCase):
                     "--out-dir", str(out_dir),
                 ])
             self.assertEqual(rc_hp, 0)
+            mocked_flags.assert_called_with(True)
             self.assertEqual(seen_flags, [0x80])
 
     def test_allocate_sse_path_disambiguation_and_append(self) -> None:
