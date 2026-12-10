@@ -426,7 +426,7 @@ Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, 
 | **Model** | `GIGABYTE GAMING A16 CVH` | *(Theo `README.md`)* |
 | **CPU** | `13th Gen Intel(R) Core(TM) i7-13620H` | `13th Gen Intel(R) Core(TM) i5-13420H` (`4 P-core + 4 E-core`) |
 | **Số lõi / luồng** | `10` lõi vật lý / `16` luồng logic | `8` lõi vật lý / `12` luồng logic |
-| **Cache** | `L2 = 9,728 KB` (`9.5 MB`), `L3 = 24,576 KB` (`24 MB`) | *(Chưa ghi chi tiết trong `README.md`)* |
+| **Cache** | `L2 = 9,728 KB` (`9.5 MB`), `L3 = 24,576 KB` (`24 MB`) | `L2 = 7,168 KB` (`7 MB`: `5 MB` P-core + `2 MB` E-core), `L3 = 12,288 KB` (`12 MB`) |
 | **RAM** | `1 × 16 GiB` Micron DDR5-5600 (chạy ở `5200 MT/s`, single-channel); OS thấy `16,395,496 KB` (≈ `15.64 GiB`); trống lúc đo `5,929,236 KB` (≈ `5.65 GiB`) | `15.73 GB` |
 | **Hệ điều hành** | `Microsoft Windows 11 Home Single Language` 64-bit (`Version 10.0.26100`, `Build 26100`) | `Microsoft Windows 11 Home Single Language` 64-bit (Build `26300`) |
 | **Trình biên dịch & OpenMP** | `g++ 16.2.0` (MSYS2 UCRT64, `C:\msys64\ucrt64\bin`) + `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1` (`mingw32-make`) | `g++ 16.2.0` (MSYS2 UCRT64) + `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1` (`mingw32-make`) |
