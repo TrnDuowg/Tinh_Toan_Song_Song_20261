@@ -7,6 +7,7 @@ Usage: python scripts/plot_results.py
 
 from __future__ import annotations
 
+import argparse
 import csv
 import sys
 from pathlib import Path
@@ -41,6 +42,11 @@ VARIANT_MARKERS = dict(zip(VARIANT_COLORS, ("o", "s", "v", "P", "^", "D")))
 REFERENCE_COLOR = "#666666"
 X_LABELS = {"n": "Số điểm N", "d": "Số chiều D", "k": "Số cụm K"}
 SCHEDULES = ("static", "dynamic", "guided")
+INITS = ("forgy", "kmeanspp")
+INIT_STYLES = {
+    "forgy": {"color": "#666666", "marker": "o", "linestyle": "--", "label": "Forgy"},
+    "kmeanspp": {"color": "#ec4647", "marker": "s", "linestyle": "-", "label": "K-means++"},
+}
 
 plt.rcParams.update({
     "font.size": 11,
@@ -290,6 +296,155 @@ def plot_rss(summary: Sequence[Row], out_dir: Path) -> Path:
     return _save(fig, Path(out_dir) / "a2_peak_rss.png")
 
 
+def _only(rows: Sequence[Row], what: str) -> Row:
+    if len(rows) != 1:
+        raise ValueError(f"E14: expected one row for {what}, found {len(rows)}")
+    return rows[0]
+
+
+def init_cases(summary: Sequence[Row]) -> List[dict]:
+    """k-means++ initialisation time per (N, K): sequential, parallel p=1, parallel p>1."""
+    rows = select(summary, "E14")
+    cases = []
+    for n, k in sorted({(int(r["n"]), int(r["k"])) for r in rows}):
+        group = [r for r in rows if (int(r["n"]), int(r["k"])) == (n, k)]
+        parallel = [r for r in group if r["init_parallel"] == "1"]
+        seq = _only([r for r in group if r["variant"] == "seq"], f"seq N={n} K={k}")
+        par1 = _only([r for r in parallel if r["threads"] == "1"], f"parallel p=1 N={n} K={k}")
+        par = _only([r for r in parallel if int(r["threads"]) > 1], f"parallel p>1 N={n} K={k}")
+        cases.append({
+            "n": n, "k": k, "p": int(par["threads"]), "machine_id": seq["machine_id"],
+            "seq_ms": float(seq["t_init_median_ms"]),
+            "par1_ms": float(par1["t_init_median_ms"]),
+            "par_ms": float(par["t_init_median_ms"]),
+        })
+    return cases
+
+
+def plot_init(summary: Sequence[Row], out_dir: Path) -> Path:
+    cases = init_cases(summary)
+    sizes = sorted({c["n"] for c in cases})
+    # One panel per N: t_init spans two orders of magnitude.
+    fig, axes = _figure(len(sizes), "E14: thời gian khởi tạo K-means++", cases)
+    p = cases[0]["p"]
+    bars = (
+        ("seq_ms", "seq", {"color": VARIANT_COLORS["seq"]}),
+        ("par1_ms", "song song, p = 1", {"color": VARIANT_COLORS["omp_thread_local"], "alpha": 0.45, "hatch": "///"}),
+        ("par_ms", f"song song, p = {p}", {"color": VARIANT_COLORS["omp_thread_local"]}),
+    )
+    for ax, n in zip(axes, sizes):
+        group = [c for c in cases if c["n"] == n]
+        for i, (key, label, style) in enumerate(bars):
+            drawn = ax.bar([x + (i - 1) * 0.27 for x in range(len(group))], [c[key] for c in group],
+                           0.26, edgecolor="white", label=label, **style)
+            texts = [
+                f"{c[key]:.0f}" + (f"\n×{c['seq_ms'] / c[key]:.1f}" if key == "par_ms" else "")
+                for c in group
+            ]
+            ax.bar_label(drawn, labels=texts, padding=2, fontsize=9)
+        ax.set_xticks(range(len(group)), [f"K = {c['k']}" for c in group])
+        ax.set_title(f"N = {n:,}")
+        ax.set_ylabel("t_init (ms); ×: nhanh hơn seq")
+        ax.margins(y=0.18)
+    _legend_below(fig, axes[0].get_legend_handles_labels()[0])
+    return _save(fig, Path(out_dir) / "a2_e14_init.png")
+
+
+def e15_runs(raw: Sequence[Row], variant: str) -> Dict[tuple, Row]:
+    """First measured repeat of every (init_method, seed) in E15."""
+    runs: Dict[tuple, Row] = {}
+    wanted = ("E15", variant, "0", "OK", "1")
+    for r in raw:
+        if (r["exp_id"], r["variant"], r["is_warmup"], r["status"], r["run_idx"]) != wanted:
+            continue
+        key = (r["init_method"], int(r["seed"]))
+        if key in runs:
+            raise ValueError(f"E15: duplicate run {variant} {key}")
+        runs[key] = r
+    if not runs:
+        raise ValueError(f"E15: no OK runs for {variant}")
+    return runs
+
+
+def load_sse_curves(sse_dir: Path, variant: str = "seq") -> Dict[tuple, List[float]]:
+    """SSE per iteration for every (init_method, seed), first repeat only."""
+    points: Dict[tuple, Dict[int, float]] = {}
+    for path in sorted(Path(sse_dir).glob("*.csv")):
+        for r in load_rows(path):
+            if (r["exp_id"], r["variant"], r["run_idx"]) != ("E15", variant, "1"):
+                continue
+            key = (r["init_method"], int(r["seed"]))
+            iteration = int(r["iter"])
+            curve = points.setdefault(key, {})
+            if iteration in curve:
+                raise ValueError(f"E15: duplicate SSE point {key} iter {iteration} in {path.name}")
+            curve[iteration] = float(r["sse"])
+    if not points:
+        raise ValueError(f"E15: no SSE log for {variant} in {sse_dir}")
+    return {key: [curve[i] for i in sorted(curve)] for key, curve in points.items()}
+
+
+def plot_sse(sse_dir: Path, out_dir: Path, machine_id: str = "a2_i5_13420h") -> Path:
+    curves = load_sse_curves(sse_dir)
+    seeds = sorted({seed for _, seed in curves})
+    fig, axes = plt.subplots(2, 3, figsize=(14, 8), layout="constrained")
+    fig.suptitle(f"E15: SSE theo vòng lặp, N = 1M, K = 32, seq (máy {machine_id})")
+    panels = list(axes.flat)
+    for ax, seed in zip(panels, seeds):
+        for init in INITS:
+            sse = curves[(init, seed)]
+            style = dict(INIT_STYLES[init], markevery=[len(sse) - 1])  # mark where it stopped
+            ax.plot(range(1, len(sse) + 1), [v / 1e6 for v in sse], linewidth=2, markersize=7, **style)
+        ax.set_title(f"seed {seed}")
+        ax.set_xlabel("Vòng lặp")
+        ax.set_ylabel("SSE (×10⁶)")
+    for ax in panels[len(seeds):]:
+        ax.axis("off")
+    panels[-1].legend(*panels[0].get_legend_handles_labels(), loc="center", frameon=False, fontsize=13)
+    return _save(fig, Path(out_dir) / "a2_e15_sse.png")
+
+
+def plot_convergence(raw: Sequence[Row], out_dir: Path) -> Path:
+    runs = e15_runs(raw, "seq")
+    fused = e15_runs(raw, "omp_fused_padded_simd")
+    seeds = sorted({seed for _, seed in runs})
+    for key in [(init, seed) for init in INITS for seed in seeds]:
+        a, b = runs.get(key), fused.get(key)
+        if a is None or b is None:
+            raise ValueError(f"E15: missing run for {key}")
+        if (a["iters_done"], a["converged"]) != (b["iters_done"], b["converged"]):
+            raise ValueError(f"E15: seq and omp_fused_padded_simd stop differently for {key}")
+    first = runs[("forgy", seeds[0])]
+    fig, (ax_i, ax_s) = _figure(2, "E15: số vòng dừng và SSE cuối theo seed", [first])
+    max_iter = int(first["max_iter"])
+    ax_i.axhline(max_iter, linestyle=":", color="black", linewidth=1)
+    for offset, init in zip((-0.2, 0.2), INITS):
+        group = [runs[(init, seed)] for seed in seeds]
+        color = INIT_STYLES[init]["color"]
+        at = [i + offset for i in range(len(seeds))]
+        drawn = ax_i.bar(at, [int(r["iters_done"]) for r in group], 0.38, color=color, edgecolor="white")
+        ax_i.bar_label(drawn, labels=[
+            r["iters_done"] + ("" if r["converged"] == "1" else "*") for r in group
+        ], padding=2, fontsize=10)
+        for x, r in zip(at, group):
+            done = r["converged"] == "1"
+            ax_s.plot(x, float(r["final_sse"]) / 1e6, marker="o" if done else "X", markersize=11,
+                      linestyle="", color=color)
+    ax_i.set_ylabel("Số vòng đã chạy")
+    ax_i.set_title(f"* = chưa hội tụ (chạm max_iter = {max_iter})", fontsize=11)
+    ax_i.set_ylim(0, max_iter * 1.15)
+    ax_s.set_ylabel("SSE cuối (×10⁶), thấp hơn là tốt hơn")
+    for ax in (ax_i, ax_s):
+        ax.set_xticks(range(len(seeds)), [f"seed {s}" for s in seeds])
+    _legend_below(fig, [
+        Patch(facecolor=INIT_STYLES["forgy"]["color"], label="Forgy"),
+        Patch(facecolor=INIT_STYLES["kmeanspp"]["color"], label="K-means++"),
+        Line2D([], [], color="black", marker="o", linestyle="", label="hội tụ (converged = 1)"),
+        Line2D([], [], color="black", marker="X", markersize=9, linestyle="", label="chưa hội tụ (converged = 0)"),
+    ], ncols=4)
+    return _save(fig, Path(out_dir) / "a2_e15_convergence.png")
+
+
 def _cell(value: str, digits) -> str:
     if digits is None:
         return value
@@ -346,6 +501,30 @@ def _perf_tables(summary: Sequence[Row]) -> List[str]:
     ]
 
 
+def _init_table(summary: Sequence[Row]) -> str:
+    cases = init_cases(summary)
+    p = cases[0]["p"]
+    return _markdown(
+        "E14: khởi tạo K-means++ (t_init median, ms)",
+        ["N", "K", "seq", "song song p=1", f"song song p={p}", "speedup p=1", f"speedup p={p}"],
+        [[str(c["n"]), str(c["k"]), f"{c['seq_ms']:.1f}", f"{c['par1_ms']:.1f}", f"{c['par_ms']:.1f}",
+          f"{c['seq_ms'] / c['par1_ms']:.2f}", f"{c['seq_ms'] / c['par_ms']:.2f}"] for c in cases],
+    )
+
+
+def _convergence_table(raw: Sequence[Row]) -> str:
+    by_variant = {v: e15_runs(raw, v) for v in ("seq", "omp_fused_padded_simd")}
+    body = []
+    for key in sorted(by_variant["seq"]):
+        for variant, runs in by_variant.items():
+            r = runs[key]
+            body.append([key[0], str(key[1]), variant, r["iters_done"],
+                         "1" if r["converged"] == "1" else f"0 (chạm max_iter={r['max_iter']})",
+                         f"{float(r['final_sse']):.1f}"])
+    return _markdown("E15: hội tụ theo seed",
+                     ["init", "seed", "variant", "số vòng", "converged", "SSE cuối"], body)
+
+
 def write_tables(summary: Sequence[Row], raw: Sequence[Row], out_path: Path) -> None:
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -355,4 +534,33 @@ def write_tables(summary: Sequence[Row], raw: Sequence[Row], out_path: Path) -> 
         "Thời gian là median các lượt đo.\n"
     )
     with out_path.open("w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join([head] + _perf_tables(summary)))
+        f.write("\n".join([head] + _perf_tables(summary) + [_init_table(summary), _convergence_table(raw)]))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Plot A2 results (E05-E16) from the measured CSV files.")
+    parser.add_argument("--summary", type=Path, default=ROOT / "results/summary/a2_summary.csv")
+    parser.add_argument("--raw", type=Path, default=ROOT / "results/raw/a2_kmeans_runs.csv")
+    parser.add_argument("--sse-dir", type=Path, default=ROOT / "results/raw/sse")
+    parser.add_argument("--out-dir", type=Path, default=ROOT / "results/figures")
+    parser.add_argument("--tables", type=Path, default=ROOT / "results/summary/a2_tables.md")
+    args = parser.parse_args(argv)
+
+    summary = load_rows(args.summary)
+    raw = load_rows(args.raw)
+    check_summary_matches_raw(summary, raw)
+    written = [
+        plot(summary, args.out_dir)
+        for plot in (plot_scaling, plot_contention, plot_schedule, plot_sweep_n, plot_sweep_d,
+                     plot_sweep_k, plot_sweep_d_synth, plot_rss, plot_init)
+    ]
+    written.append(plot_sse(args.sse_dir, args.out_dir, summary[0]["machine_id"]))
+    written.append(plot_convergence(raw, args.out_dir))
+    write_tables(summary, raw, args.tables)
+    for path in written + [args.tables]:
+        print(f"wrote {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

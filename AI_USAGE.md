@@ -307,5 +307,17 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: `mingw32-make test` trên Windows MSYS2 UCRT64 (g++ 16.2) PASS toàn bộ, kể cả bản `_debug`. Hai biến thể được thêm vào 6 cấu hình `verify_runner_contract` (p = 1, 4, 8) và 10 danh sách biến thể trong `tests/test_kmeans.cpp`; `p = 1` khớp `seq` (`labels ==`, SSE sai số `1e-11`), `p > 1` sai số SSE `< 1e-6`. Test mới `test_shared_accum_contention` (`x_i = i`, `N = 20000`, 8 luồng, `K = 1` và `K = 2` lệch) so tâm bằng đúng trung bình. Thí nghiệm: tạm xóa `#pragma omp atomic update` trước `counts[cid]` → 3/3 lần chạy test FAIL (6 assert của `test_shared_accum_contention` cùng các test so sánh với `seq`), khôi phục lại thì PASS; bản bị xóa không được commit. ASan/UBSan chạy trên CI Linux khi push.
 - Commit/issue liên quan: `2d135a6`, `5cc602a` (nhánh `quynhanh`).
 
+### QA7
+- Thời gian: 2026-12-10
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Cài đặt `T27`: `scripts/plot_results.py` sinh toàn bộ biểu đồ và bảng A2 (`E05–E16`, gồm Peak RSS) từ CSV đo thật.
+- Prompt hoặc tóm tắt prompt: Lên plan T27 theo Sheet và `docs/interface_contract.md` (mục 6.2, 8); Quỳnh Anh bổ sung 6 yêu cầu (cột chồng E06/E07 chỉ gồm `t_assign` + `t_update`; ghi file LF, đường dẫn neo theo repo, thêm bảng E08/E16; lọc chặt E15 và hiển thị `converged`; speedup E14 tính từ `t_init`; helper sweep không ép đủ biến thể, `errorbar` dùng delta; đối chiếu summary với raw hai chiều) rồi triển khai theo TDD.
+- Kết quả: `scripts/plot_results.py`, `tests/test_plot_results.py`, 11 hình `results/figures/a2_*.png`, bảng `results/summary/a2_tables.md`, hướng dẫn chạy trong `README.md`. Script dừng nếu summary không khớp dữ liệu thô.
+- Phần đã sử dụng: Mã, hình và bảng nêu trên.
+- Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát.)*
+- Kiểm chứng: `python tests/test_plot_results.py` và `python scripts/plot_results.py` chạy trên Windows (Python 3, matplotlib 3.11.2); mở từng hình kiểm tra bố cục; các tệp văn bản không có `\r`. Test này không chạy trong CI vì CI không cài `matplotlib`. Không đo lại benchmark và không sửa dữ liệu trong `results/raw/`.
+- Commit/issue liên quan: nhánh `quynhanh` (các commit `(T27)`).
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.

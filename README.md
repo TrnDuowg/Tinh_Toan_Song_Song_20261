@@ -48,3 +48,12 @@ Dự án thực hiện theo yêu cầu học phần **Tính toán song song (k�
 
 ## Hướng dẫn tái lập
 *(Sẽ được cập nhật đầy đủ các lệnh `mingw32-make`, tải/tiền xử lý dữ liệu, chạy kiểm thử và tái tạo biểu đồ trong quá trình phát triển từ GĐ 1–GĐ 5.)*
+
+### Vẽ lại biểu đồ và bảng A2
+Từ số liệu đã đo trong `results/`, không cần chạy lại benchmark:
+
+```bash
+pip install -r requirements.txt
+python scripts/plot_results.py        # results/figures/a2_*.png và results/summary/a2_tables.md
+python tests/test_plot_results.py     # kiểm tra script vẽ
+```

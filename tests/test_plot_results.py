@@ -7,6 +7,9 @@ Needs matplotlib (requirements.txt), so it is run by hand and not by CI.
 
 from __future__ import annotations
 
+import contextlib
+import io
+import os
 import sys
 import tempfile
 import unittest
@@ -87,6 +90,85 @@ class TestPerf(unittest.TestCase):
         self.assertIn("463.9", text)  # E05 fused p=12, t_compute median
         self.assertIn("105.3", text)  # Peak RSS MiB
         self.assertIn("synthetic_skewed_n1000000_d12_k32", text)  # E08
+
+
+SSE_DIR = ROOT / "results/raw/sse"
+SSE_HEADER = "exp_id,variant,init_method,seed,run_idx,iter,sse\n"
+ALL_RUNS = {(m, s) for m in ("forgy", "kmeanspp") for s in range(42, 47)}
+
+
+class TestInitAndConvergence(unittest.TestCase):
+    def test_sse_curves_agree_with_raw_runs(self):
+        seq = pr.load_sse_curves(SSE_DIR)
+        fused = pr.load_sse_curves(SSE_DIR, "omp_fused_padded_simd")
+        for variant, curves in (("seq", seq), ("omp_fused_padded_simd", fused)):
+            runs = pr.e15_runs(RAW, variant)
+            self.assertEqual(set(curves), ALL_RUNS)
+            for key, c in curves.items():
+                self.assertEqual(len(c), int(runs[key]["iters_done"]), (variant, key))
+                self.assertTrue(all(b <= a * (1 + 1e-9) for a, b in zip(c, c[1:])), key)  # Lloyd
+        for key in ALL_RUNS:
+            self.assertAlmostEqual(fused[key][-1] / seq[key][-1], 1.0, delta=1e-6)
+
+    def test_sse_filtered_and_sorted_by_iteration_number(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "a.csv").write_text(
+                SSE_HEADER
+                + "E15,seq,forgy,42,1,10,1.0\n"
+                + "E15,seq,forgy,42,1,2,2.0\n"
+                + "E15,seq,forgy,42,1,1,3.0\n"
+                + "E15,seq,forgy,42,2,1,99.0\n"   # another repeat
+                + "E14,seq,forgy,42,1,3,99.0\n",  # another experiment
+                encoding="utf-8",
+            )
+            self.assertEqual(pr.load_sse_curves(Path(tmp)), {("forgy", 42): [3.0, 2.0, 1.0]})
+
+    def test_sse_duplicate_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("a.csv", "b.csv"):
+                (Path(tmp) / name).write_text(SSE_HEADER + "E15,seq,forgy,42,1,1,3.0\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                pr.load_sse_curves(Path(tmp))
+
+    def test_unconverged_runs_visible(self):
+        for variant in ("seq", "omp_fused_padded_simd"):
+            runs = pr.e15_runs(RAW, variant)
+            self.assertEqual(set(runs), ALL_RUNS)
+            self.assertEqual({k for k, r in runs.items() if r["converged"] == "0"},
+                             {("kmeanspp", 42), ("kmeanspp", 46)})
+
+    def test_warmup_and_failed_runs_ignored(self):
+        good = pr.e15_runs(RAW, "seq")[("forgy", 42)]
+        noise = [dict(good, is_warmup="1", iters_done="1"), dict(good, status="TIMEOUT", iters_done="1")]
+        self.assertEqual(pr.e15_runs(noise + RAW, "seq")[("forgy", 42)], good)
+
+    def test_init_speedup_from_t_init(self):
+        cases = {(c["n"], c["k"]): c for c in pr.init_cases(SUMMARY)}
+        self.assertEqual(len(cases), 4)
+        c = cases[(1330816, 128)]
+        self.assertEqual(c["p"], 12)
+        self.assertAlmostEqual(c["seq_ms"], 1208.0874)
+        self.assertAlmostEqual(c["par1_ms"], 1181.7696)
+        self.assertAlmostEqual(c["par_ms"], 391.3471)
+
+    def test_main_writes_everything_from_any_directory(self):
+        before = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                os.chdir(tmp)  # default input paths must not depend on the cwd
+                with contextlib.redirect_stdout(io.StringIO()):
+                    rc = pr.main(["--out-dir", "figs", "--tables", "t.md"])
+            finally:
+                os.chdir(before)
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(list((Path(tmp) / "figs").glob("a2_*.png"))), 11)
+            data = (Path(tmp) / "t.md").read_bytes()
+        self.assertNotIn(b"\r", data)
+        text = data.decode("utf-8")
+        self.assertIn("## E14", text)
+        self.assertIn("## E15", text)
+        self.assertIn("converged", text)
+        self.assertIn("3.09", text)  # init speedup 1208.09 / 391.35
 
 
 if __name__ == "__main__":
