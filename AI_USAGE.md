@@ -218,6 +218,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Trên `i5-13420H` (`cbe0dc9`): `E05–E08` nguyên vẹn `100%`, `E09–E13 + E16` đạt `45/45` nhóm `OK`, `max(rel_sse_diff_seq) = 2.91e-14 < 1e-6`, `bin_sha256` khớp `electric_motor_stats.json`, `CR=0`; kiểm tra lại `py_compile`, `tests/test_kmeans_cli_and_bench.py`, `mingw32-make test`, `mingw32-make test_mpi` và Linux CI trên nhánh `duong`.
 - Commit/issue liên quan: Nhánh `duong` (`T25`)
 
+### D18
+- Thời gian: 2026-12-10
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Hoàn thiện `T26` (Ca 3): chạy `E14` (tốc độ khởi tạo `init_kmeanspp` tuần tự vs song song) và `E15` (Sweep 6 chất lượng hội tụ `5` seeds `42..46`, `tol=1e-6`, `max_iter=100`, `--sse-log`) trên máy chuẩn `a2_i5_13420h`.
+- Prompt hoặc tóm tắt prompt: Lập `/plan` theo `docs/interface_contract.md` kèm phản biện đối kháng `/doubt-driven-development`; giữ nguyên mã nguồn tại `3d4ed25`, build tuần tự tránh race `MKDIR_P`, chạy `E14 + E15` (`1 nháp + 7 đo`, `--p-opt 12 --append --win-high-priority`), audit `140` file SSE log, bảng Speedup `t_init` và `time-to-quality` theo từng `seed`.
+- Kết quả: Chạy xong `E14` (`96` dòng mới, `12` nhóm summary `num_runs=7`) và `E15` (`160` dòng mới, `4` nhóm summary gộp `5` seeds với `num_runs=35`, kèm `140` file CSV trong `results/raw/sse/`) tại SHA sạch `3d4ed25`, nâng `results/raw/a2_kmeans_runs.csv` lên `904` dòng (bảo toàn `100%` `648` dòng cũ) và `results/summary/a2_summary.csv` lên `97` nhóm; cập nhật `results/raw/machine_a2_i5_13420h.json` và `AI_USAGE.md` (`D18`).
+- Phần đã sử dụng: `scripts/run_benchmarks.py` (`--exp E14 E15 --p-opt 12 --append --win-high-priority`), `src/kmeans/kmeans_init.cpp` (`init_kmeanspp`), `src/kmeans/sse_log.hpp` (`--sse-log`) và `tests/test_kmeans_cli_and_bench.py`.
+- Chỉnh sửa của nhóm: Qua `/doubt-driven-development` phát hiện và tách bảng kiểm chứng riêng cho `E14` Speedup thực tế trên `t_init_ms` (`2.15x–3.09x` vs `seq`; `2.20x–3.02x` vs `omp p=1`) thay cho `speedup_vs_seq_median` trên `t_compute` của `1` vòng Lloyd (`5.12x–5.67x`), đồng thời lập bảng `E15` chi tiết theo từng `seed` báo cáo trạng thái `converged` (`forgy` hội tụ cả `5/5` seeds ở `66–90` vòng; `kmeanspp` đạt SSE thấp hơn nhưng chạm trần `max_iter=100` ở seeds `42, 46`) và `time-to-quality` (tính từ `t_init + t_compute`).
+- Kiểm chứng: Trên `i5-13420H` (`3d4ed25`): `648` dòng `E05–E13, E16` nguyên vẹn `100%`, `256` dòng mới `E14 + E15` đạt `OK`, `140/140` file `results/raw/sse/*.csv` đạt `CR=0`, `17` cột, khớp `iters_done`/`final_sse` và `0` bước không đơn điệu; kiểm tra lại `CR=0` trên toàn bộ `144` file, `py_compile`, `tests/test_kmeans_cli_and_bench.py`, `mingw32-make test`, `mingw32-make test_mpi` tại `3d4ed25` trước khi đẩy lên `duong` để chạy Linux CI.
+- Commit/issue liên quan: Nhánh `duong` (`T26`)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1
@@ -294,6 +306,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát.)*
 - Kiểm chứng: `mingw32-make test` trên Windows MSYS2 UCRT64 (g++ 16.2) PASS toàn bộ, kể cả bản `_debug`. Hai biến thể được thêm vào 6 cấu hình `verify_runner_contract` (p = 1, 4, 8) và 10 danh sách biến thể trong `tests/test_kmeans.cpp`; `p = 1` khớp `seq` (`labels ==`, SSE sai số `1e-11`), `p > 1` sai số SSE `< 1e-6`. Test mới `test_shared_accum_contention` (`x_i = i`, `N = 20000`, 8 luồng, `K = 1` và `K = 2` lệch) so tâm bằng đúng trung bình. Thí nghiệm: tạm xóa `#pragma omp atomic update` trước `counts[cid]` → 3/3 lần chạy test FAIL (6 assert của `test_shared_accum_contention` cùng các test so sánh với `seq`), khôi phục lại thì PASS; bản bị xóa không được commit. ASan/UBSan chạy trên CI Linux khi push.
 - Commit/issue liên quan: `2d135a6`, `5cc602a` (nhánh `quynhanh`).
+
+### QA7
+- Thời gian: 2026-12-10
+- Người sử dụng: Quỳnh Anh
+- Công cụ/mô hình: Claude Code (Anthropic)
+- Mục đích: Cài đặt `T27`: `scripts/plot_results.py` sinh toàn bộ biểu đồ và bảng A2 (`E05–E16`, gồm Peak RSS) từ CSV đo thật.
+- Prompt hoặc tóm tắt prompt: Lên plan T27 theo Sheet và `docs/interface_contract.md` (mục 6.2, 8); Quỳnh Anh bổ sung 6 yêu cầu (cột chồng E06/E07 chỉ gồm `t_assign` + `t_update`; ghi file LF, đường dẫn neo theo repo, thêm bảng E08/E16; lọc chặt E15 và hiển thị `converged`; speedup E14 tính từ `t_init`; helper sweep không ép đủ biến thể, `errorbar` dùng delta; đối chiếu summary với raw hai chiều) rồi triển khai theo TDD.
+- Kết quả: `scripts/plot_results.py`, `tests/test_plot_results.py`, 11 hình `results/figures/a2_*.png`, bảng `results/summary/a2_tables.md`, hướng dẫn chạy trong `README.md`. Script dừng nếu summary không khớp dữ liệu thô.
+- Phần đã sử dụng: Mã, hình và bảng nêu trên.
+- Chỉnh sửa của nhóm: *(Quỳnh Anh bổ sung sau khi rà soát.)*
+- Kiểm chứng: `python tests/test_plot_results.py` và `python scripts/plot_results.py` chạy trên Windows (Python 3, matplotlib 3.11.2); mở từng hình kiểm tra bố cục; các tệp văn bản không có `\r`. Test này không chạy trong CI vì CI không cài `matplotlib`. Không đo lại benchmark và không sửa dữ liệu trong `results/raw/`.
+- Commit/issue liên quan: nhánh `quynhanh` (các commit `(T27)`).
 
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
