@@ -462,14 +462,24 @@ def build_cli_command(
     return args
 
 
+def resolve_win_creationflags(win_high_priority: bool) -> int:
+    if win_high_priority and sys.platform == "win32":
+        return int(getattr(subprocess, "HIGH_PRIORITY_CLASS", 0))
+    return 0
+
+
 def run_single_invocation(
     cmd: Sequence[str],
     env: Dict[str, str],
     expected_problem: str,
     timeout_sec: float,
     cwd: Path,
+    creationflags: int = 0,
 ) -> Tuple[str, Optional[Dict[str, object]], str]:
     try:
+        run_kwargs: Dict[str, object] = {}
+        if creationflags:
+            run_kwargs["creationflags"] = creationflags
         proc = subprocess.run(
             list(cmd),
             cwd=cwd,
@@ -479,6 +489,7 @@ def run_single_invocation(
             encoding="utf-8",
             timeout=timeout_sec,
             check=False,
+            **run_kwargs,
         )
     except subprocess.TimeoutExpired:
         return "TIMEOUT", None, f"Process exceeded {timeout_sec}s timeout"
@@ -1169,6 +1180,8 @@ def _run_case_batch(
     hard_errors = 0
     timed_out_cases: List[BenchCase] = []
     abort_on_timeout = getattr(args, "abort_case_on_timeout", True)
+    creationflags = resolve_win_creationflags(getattr(args, "win_high_priority", False))
+    invoke_kwargs: Dict[str, object] = {"creationflags": creationflags} if creationflags else {}
 
     for case_idx, case in enumerate(cases):
         target = variant_to_target(case.variant)
@@ -1222,7 +1235,7 @@ def _run_case_batch(
             tmp_sse = (tmp_dir / f"sse_{batch_tag}_{case_idx}_{seq_pos}.csv") if want_sse else None
             cmd = build_cli_command(repo_root, case, child_env, tmp_sse)
             status, payload, diag = run_single_invocation(
-                cmd, child_env, case.problem, args.timeout, repo_root,
+                cmd, child_env, case.problem, args.timeout, repo_root, **invoke_kwargs,
             )
             ts = utc_now_iso()
             if status != "OK":
@@ -1274,6 +1287,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.set_defaults(abort_case_on_timeout=True)
     p.add_argument("--sse-log-mode", choices=["contract", "all", "off"], default="contract")
     p.add_argument("--omp-env", choices=["pin", "inherit"], default="pin")
+    p.add_argument("--win-high-priority", action="store_true",
+                   help="Use Windows HIGH_PRIORITY_CLASS for child benchmark processes")
     p.add_argument("--append", action="store_true", help="Preserve other exp_ids already in output CSVs")
     p.add_argument("--generate-missing-synth", action="store_true", help="Generate missing 1M synthetic .bin files")
     p.add_argument("--metadata-only", action="store_true", help="Only write machine_<id>.json and exit")

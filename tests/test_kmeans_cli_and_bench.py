@@ -724,6 +724,22 @@ class RunBenchmarksUnitTest(unittest.TestCase):
         st_real, pl_real, _ = rb.run_single_invocation(cmd, rb.ensure_runtime_env(), "A2-KMeans", 0.25, REPO_ROOT)
         self.assertEqual((st_real, pl_real), ("TIMEOUT", None))
 
+        self.assertFalse(rb.parse_args([]).win_high_priority)
+        self.assertTrue(rb.parse_args(["--win-high-priority"]).win_high_priority)
+        self.assertEqual(rb.resolve_win_creationflags(False), 0)
+        with mock.patch.object(rb.sys, "platform", "linux"):
+            self.assertEqual(rb.resolve_win_creationflags(True), 0)
+        with mock.patch.object(rb.sys, "platform", "win32"), \
+             mock.patch.object(rb.subprocess, "HIGH_PRIORITY_CLASS", 0x80, create=True):
+            self.assertEqual(rb.resolve_win_creationflags(True), 0x80)
+
+        with mock.patch.object(rb.subprocess, "run", return_value=bad_rc) as mocked_run:
+            rb.run_single_invocation(["x"], {}, "A2-KMeans", 1.0, REPO_ROOT, creationflags=0x80)
+            self.assertEqual(mocked_run.call_args.kwargs.get("creationflags"), 0x80)
+        with mock.patch.object(rb.subprocess, "run", return_value=bad_rc) as mocked_run_default:
+            rb.run_single_invocation(["x"], {}, "A2-KMeans", 1.0, REPO_ROOT)
+            self.assertNotIn("creationflags", mocked_run_default.call_args.kwargs)
+
     def test_allocate_sse_path_disambiguation_and_append(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
