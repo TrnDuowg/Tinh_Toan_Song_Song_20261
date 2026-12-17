@@ -242,6 +242,18 @@ Ghi nhận đầy đủ việc sử dụng công cụ AI trong quá trình thự
 - Kiểm chứng: Clean build `mingw32-make clean && mingw32-make seq seq_simd omp mpi debug` PASS (không cảnh báo); `mingw32-make test` (9/9 binary) PASS; `mingw32-make test_mpi` PASS cả `test_common_mpi` lẫn `test_mpi` ở `ranks = 1, 2, 4`; `python -m py_compile scripts/*.py tests/*.py` OK; `python tests/test_kmeans_cli_and_bench.py -v` PASS `19/19` tests (gồm E2E `kmeans_mpi_cli` ở `p = 1, 2` và exit codes `1/2/3`); kiểm tra `CRLF = False` trên mọi tệp sửa/tạo; ASan/UBSan và OpenMPI `ubuntu-latest` chạy trên GitHub Actions CI khi push.
 - Commit/issue liên quan: Nhánh `duong` (`T39`)
 
+### D20
+- Thời gian: 2026-12-17
+- Người sử dụng: Dương
+- Công cụ/mô hình: Antigravity (Google DeepMind)
+- Mục đích: Chuyển đổi hoàn toàn bộ dữ liệu benchmark Bài A2 từ *Electric Motor Temperature* (`1.33M x 12`) sang bộ dữ liệu **SUSY** (`5,000,000 x 18`, Kaggle `janus137/supersymmetry-dataset`, `CC BY 4.0`) để thời gian chạy tuần tự đạt `>= 10s`, đo lại sạch `E05–E16` trên `a2_i5_13420h` và tái tạo toàn bộ bảng số liệu, 11 biểu đồ và tài liệu thiết kế.
+- Prompt hoặc tóm tắt prompt: Xóa dữ liệu cũ (`Electric Motor Temperature`, `synthetic_*_d12_*`, `140` SSE log cũ) theo kế hoạch đã duyệt; cập nhật `scripts/prepare_kaggle.py`, `scripts/run_benchmarks.py`, `scripts/plot_results.py`, `docs/interface_contract.md`, `THIRD_PARTY_NOTICES.md` và bộ test cho SUSY `5M x 18`; sinh lại `7` file `.bin`, `susy_sample.bin` và `2` tập `E08` `d=18`; đo sạch `E05–E16` với `--win-high-priority --p-opt 12`; vẽ lại 11 biểu đồ, cập nhật `tests/test_plot_results.py`, `docs/pcam_design.md` và `AI_USAGE.md`.
+- Kết quả: Đo hoàn tất `E05–E16` (`936` dòng thô trong `results/raw/a2_kmeans_runs.csv`, `101` nhóm summary trong `results/summary/a2_summary.csv`, `140` file SSE trong `results/raw/sse/`), vẽ lại `11` PNG trong `results/figures/` và `results/summary/a2_tables.md`, cập nhật `tests/test_plot_results.py` và `docs/pcam_design.md` Mục 3.
+- Phần đã sử dụng: `scripts/prepare_kaggle.py`, `scripts/gen_large_synthetic.py`, `scripts/run_benchmarks.py`, `scripts/plot_results.py`, `tests/test_plot_results.py`, `docs/pcam_design.md`.
+- Chỉnh sửa của nhóm: Mở rộng `E05, E11, E14` lên `N = 5,000,000, D = 18` (`seq` đạt `21,833.5 ms`, `omp_fused_padded_simd` đạt `3,360.6 ms` tức `6.50x`); nâng `E08` lên `D = 18` và `E12` quét `D = {4, 8, 12, 18}`; cập nhật kỳ vọng kiểm chứng trong `tests/test_plot_results.py` theo số đo SUSY mới (`3360.6`, `730.8 MiB`, `E14` `5M x 128` `2.02x`, `E15` chỉ `("kmeanspp", 43)` hội tụ sau `96` vòng).
+- Kiểm chứng: `bad_status = 0` trên toàn bộ `936` dòng, `max(rel_sse_diff_seq) = 8.97e-14 < 1e-6`; `CRLF=False` và `git diff --check` sạch; `mingw32-make test` (9/9 PASS), `mingw32-make test_mpi` (`ranks=1,2,4` PASS), `python tests/test_kmeans_cli_and_bench.py -v` (`19/19` PASS) và `python tests/test_plot_results.py -v` (`16/16` PASS).
+- Commit/issue liên quan: Nhánh `duong` (SUSY dataset migration & A2 re-benchmark)
+
 ## Phần B — Quỳnh Anh (nhánh `quynhanh`)
 
 ### QA1

@@ -87,9 +87,9 @@ class TestPerf(unittest.TestCase):
         text = data.decode("utf-8")
         for exp in ("E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E16"):
             self.assertIn(exp, text)
-        self.assertIn("463.9", text)  # E05 fused p=12, t_compute median
-        self.assertIn("105.3", text)  # Peak RSS MiB
-        self.assertIn("synthetic_skewed_n1000000_d12_k32", text)  # E08
+        self.assertIn("3360.6", text)  # E05 fused p=12, t_compute median
+        self.assertIn("730.8", text)  # Peak RSS MiB (E11 N=5M, D=18)
+        self.assertIn("synthetic_skewed_n1000000_d18_k32", text)  # E08
 
 
 SSE_DIR = ROOT / "results/raw/sse"
@@ -135,7 +135,7 @@ class TestInitAndConvergence(unittest.TestCase):
             runs = pr.e15_runs(RAW, variant)
             self.assertEqual(set(runs), ALL_RUNS)
             self.assertEqual({k for k, r in runs.items() if r["converged"] == "0"},
-                             {("kmeanspp", 42), ("kmeanspp", 46)})
+                             ALL_RUNS - {("kmeanspp", 43)})
 
     def test_warmup_and_failed_runs_ignored(self):
         good = pr.e15_runs(RAW, "seq")[("forgy", 42)]
@@ -145,11 +145,11 @@ class TestInitAndConvergence(unittest.TestCase):
     def test_init_speedup_from_t_init(self):
         cases = {(c["n"], c["k"]): c for c in pr.init_cases(SUMMARY)}
         self.assertEqual(len(cases), 4)
-        c = cases[(1330816, 128)]
+        c = cases[(5000000, 128)]
         self.assertEqual(c["p"], 12)
-        self.assertAlmostEqual(c["seq_ms"], 1208.0874)
-        self.assertAlmostEqual(c["par1_ms"], 1181.7696)
-        self.assertAlmostEqual(c["par_ms"], 391.3471)
+        self.assertAlmostEqual(c["seq_ms"], 7729.3249)
+        self.assertAlmostEqual(c["par1_ms"], 10577.1496)
+        self.assertAlmostEqual(c["par_ms"], 3825.713)
 
     def test_main_writes_everything_from_any_directory(self):
         before = os.getcwd()
@@ -168,7 +168,7 @@ class TestInitAndConvergence(unittest.TestCase):
         self.assertIn("## E14", text)
         self.assertIn("## E15", text)
         self.assertIn("converged", text)
-        self.assertIn("3.09", text)  # init speedup 1208.09 / 391.35
+        self.assertIn("2.02", text)  # init speedup 7729.32 / 3825.71
 
 
 if __name__ == "__main__":
