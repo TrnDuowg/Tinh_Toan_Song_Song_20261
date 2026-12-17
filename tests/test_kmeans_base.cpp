@@ -777,14 +777,14 @@ void verify_kmeans_runner_contract(RunnerFn runner,
 
 void test_seq_vs_simd_on_pr7_samples() {
     const std::vector<std::string> sample_files = {
-        "data/sample/motor_sample.bin",
+        "data/sample/susy_sample.bin",
         "data/sample/synthetic_uniform_n2000_d12_k4.bin",
         "data/sample/synthetic_skewed_n2000_d12_k4.bin"
     };
 
     for (const auto& path : sample_files) {
         const bin_io::MatrixData m = bin_io::load_matrix(path);
-        CHECK(m.n == 2000ULL && m.d == 12ULL);
+        CHECK(m.n == 2000ULL && (m.d == 12ULL || m.d == 18ULL));
 
         ttss_kmeans::KMeansConfig cfg_seq;
         cfg_seq.variant = ttss_kmeans::KMeansVariant::Seq;

@@ -26,7 +26,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import run_benchmarks as rb  # noqa: E402
 
-SAMPLE_BIN = REPO_ROOT / "data" / "sample" / "motor_sample.bin"
+SAMPLE_BIN = REPO_ROOT / "data" / "sample" / "susy_sample.bin"
 EXPECTED_JSON_KEYS = {
     "problem", "variant", "init_method", "init_parallel", "mode", "max_iter",
     "tol", "schedule", "chunk", "n", "d", "k", "threads", "seed",
@@ -266,7 +266,7 @@ class KMeansCliE2ETest(unittest.TestCase):
             d_max = strict_json_loads(proc_max.stdout)
             self.assert_valid_json_payload(
                 d_max, "seq", "forgy", False, "tol", 1, 0.0,
-                "static", 0, 2000, 12, 16, 1, 42,
+                "static", 0, 2000, 18, 16, 1, 42,
             )
             self.assertEqual(d_max["iters_done"], 1)
             self.assertIs(d_max["converged"], False)
@@ -285,11 +285,11 @@ class KMeansCliE2ETest(unittest.TestCase):
             self.assertIn("peak_rss_bytes=", proc_txt.stdout)
 
     def test_n_and_d_slicing_equivalence_and_full_defaults(self) -> None:
-        # Verify --n X --d Y on SAMPLE_BIN (2000 x 12) matches a standalone X x Y binary.
+        # Verify --n X --d Y on SAMPLE_BIN (2000 x 18) matches a standalone X x Y binary.
         full_vals = rb.BIN_HEADER
         raw = SAMPLE_BIN.read_bytes()
         magic, version, n_full, d_full = full_vals.unpack_from(raw, 0)
-        self.assertEqual((magic, version, n_full, d_full), (b"TTSS", 1, 2000, 12))
+        self.assertEqual((magic, version, n_full, d_full), (b"TTSS", 1, 2000, 18))
 
         sub_n, sub_d = 120, 5
         sliced_vals: list[float] = []
@@ -318,7 +318,7 @@ class KMeansCliE2ETest(unittest.TestCase):
         p_n_only = self.run_cli("seq", [
             "--input", str(SAMPLE_BIN), "--variant", "seq", "--k", "4", "--n", "150", "--json",
         ])
-        self.assertEqual(strict_json_loads(p_n_only.stdout)["d"], 12)
+        self.assertEqual(strict_json_loads(p_n_only.stdout)["d"], 18)
 
         p_d_only = self.run_cli("seq", [
             "--input", str(SAMPLE_BIN), "--variant", "seq", "--k", "4", "--d", "4", "--json",
@@ -369,7 +369,7 @@ class KMeansCliE2ETest(unittest.TestCase):
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "10", "--n", "5"]),
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "3000"]),
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--n", "2001"]),
-            ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--d", "13"]),
+            ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--d", "19"]),
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--max-iter", "0"]),
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--tol", "-0.1"]),
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--tol", "nan"]),
@@ -624,11 +624,12 @@ class RunBenchmarksUnitTest(unittest.TestCase):
         self.assertEqual({(c.schedule, c.chunk) for c in e08}, {("static", 0), ("dynamic", 1024), ("guided", 1024)})
 
         t25 = rb.build_experiments(["E09", "E10", "E11", "E12", "E13", "E16"], p_opt=12, threads_list=[12])
-        self.assertEqual(len(t25), 45)  # E09(4)+E10(4)+E11(4)+E12(12)+E13(12)+E16(9)
+        self.assertEqual(len(t25), 49)  # E09(4)+E10(4)+E11(4)+E12(16)+E13(12)+E16(9)
         self.assertEqual([c.input_path for c in t25 if c.exp_id == "E12"][::4], [
-            "data/processed/electric_motor_n1000000_d4.bin",
-            "data/processed/electric_motor_n1000000_d8.bin",
-            "data/processed/electric_motor_n1000000_d12.bin",
+            "data/processed/susy_n1000000_d4.bin",
+            "data/processed/susy_n1000000_d8.bin",
+            "data/processed/susy_n1000000_d12.bin",
+            "data/processed/susy_n1000000_d18.bin",
         ])
         self.assertEqual(sorted({c.k for c in t25 if c.exp_id == "E13"}), [8, 32, 128])
         self.assertEqual({c.variant for c in t25 if c.exp_id == "E16"}, {

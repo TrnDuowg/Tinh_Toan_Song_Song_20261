@@ -232,9 +232,9 @@ int main(int argc, char** argv) {
         }
     }
 
-    // 2. Real sample fixture equivalence (motor_sample.bin, N=2000, D=12, K=16, FixedIter)
+    // 2. Real sample fixture equivalence (susy_sample.bin, N=2000, D=18, K=16, FixedIter)
     {
-        const std::filesystem::path sample_path("data/sample/motor_sample.bin");
+        const std::filesystem::path sample_path("data/sample/susy_sample.bin");
         bool has_sample = false;
         if (rank == 0) {
             has_sample = std::filesystem::is_regular_file(sample_path);
@@ -257,7 +257,7 @@ int main(int argc, char** argv) {
                 (rank == 0) ? &mat : nullptr, cfg, (rank == 0) ? &init : nullptr);
 
             check_rank0_invariants(
-                local_failures, rank, mpi_res, mat.n, mat.d, cfg.k, cfg, "motor_sample");
+                local_failures, rank, mpi_res, mat.n, mat.d, cfg.k, cfg, "susy_sample");
             if (rank == 0) {
                 MPI_CHECK(mpi_res.iters_done == seq_res.iters_done);
                 MPI_CHECK(rel_close(mpi_res.final_sse, seq_res.final_sse, 1e-6));
