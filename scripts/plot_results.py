@@ -162,7 +162,7 @@ def plot_scaling(summary: Sequence[Row], out_dir: Path) -> Path:
     rows = select(summary, "E05")
     lines = series([r for r in rows if r["variant"].startswith("omp_")], "threads")
     simd = float(select(summary, "E05", variant="seq_simd")[0]["speedup_vs_seq_median"])
-    fig, (ax_s, ax_e) = _figure(2, "E05: mở rộng theo số luồng, N = 1M, D = 12, K = 32", rows)
+    fig, (ax_s, ax_e) = _figure(2, "E05: mở rộng theo số luồng, N = 5M, D = 18, K = 32", rows)
     threads = sorted({int(r["threads"]) for g in lines.values() for r in g})
     ax_s.plot(threads, threads, "--", color=REFERENCE_COLOR, label="lý tưởng")
     ax_e.axhline(1.0, linestyle="--", color=REFERENCE_COLOR)
@@ -252,7 +252,7 @@ def _sweep(summary: Sequence[Row], exp_ids: tuple, x_col: str, title: str, out_p
 
 def plot_sweep_n(summary: Sequence[Row], out_dir: Path) -> Path:
     return _sweep(summary, ("E09", "E10", "E11"), "n",
-                  "E09–E11: ảnh hưởng của N (D = 12, K = 32)", Path(out_dir) / "a2_e09_e11_n.png")
+                  "E09–E11: ảnh hưởng của N (D = 18, K = 32)", Path(out_dir) / "a2_e09_e11_n.png")
 
 
 def plot_sweep_d(summary: Sequence[Row], out_dir: Path) -> Path:
@@ -262,7 +262,7 @@ def plot_sweep_d(summary: Sequence[Row], out_dir: Path) -> Path:
 
 def plot_sweep_k(summary: Sequence[Row], out_dir: Path) -> Path:
     return _sweep(summary, ("E13",), "k",
-                  "E13: ảnh hưởng của K (N = 1M, D = 12)", Path(out_dir) / "a2_e13_k.png")
+                  "E13: ảnh hưởng của K (N = 1M, D = 18)", Path(out_dir) / "a2_e13_k.png")
 
 
 def plot_sweep_d_synth(summary: Sequence[Row], out_dir: Path) -> Path:

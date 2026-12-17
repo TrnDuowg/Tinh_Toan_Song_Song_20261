@@ -26,7 +26,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import run_benchmarks as rb  # noqa: E402
 
-SAMPLE_BIN = REPO_ROOT / "data" / "sample" / "motor_sample.bin"
+SAMPLE_BIN = REPO_ROOT / "data" / "sample" / "susy_sample.bin"
 EXPECTED_JSON_KEYS = {
     "problem", "variant", "init_method", "init_parallel", "mode", "max_iter",
     "tol", "schedule", "chunk", "n", "d", "k", "threads", "seed",
@@ -38,7 +38,8 @@ EXPECTED_JSON_KEYS = {
 
 def cli_exe(target: str) -> Path:
     suffix = ".exe" if sys.platform == "win32" else ""
-    return REPO_ROOT / "bin" / target / f"kmeans_cli{suffix}"
+    name = "kmeans_mpi_cli" if target == "mpi" else "kmeans_cli"
+    return REPO_ROOT / "bin" / target / f"{name}{suffix}"
 
 
 def write_raw_bin(path: Path, magic: bytes, version: int, n: int, d: int, values: list[float]) -> None:
@@ -61,6 +62,9 @@ class KMeansCliE2ETest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.env = rb.ensure_runtime_env()
+        if sys.platform != "win32":
+            cls.env.setdefault("OMPI_MCA_rmaps_base_oversubscribe", "1")
+            cls.env.setdefault("PRTE_MCA_rmaps_default_mapping_policy", ":oversubscribe")
 
     def require_target(self, target: str) -> None:
         path = cli_exe(target)
@@ -71,6 +75,23 @@ class KMeansCliE2ETest(unittest.TestCase):
         self.require_target(target)
         return subprocess.run(
             [str(cli_exe(target)), *args],
+            cwd=REPO_ROOT,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=30,
+            check=False,
+        )
+
+    def run_mpi_cli(self, np: int, args: list[str]) -> subprocess.CompletedProcess[str]:
+        self.require_target("mpi")
+        try:
+            mpiexec = rb.find_mpiexec(self.env)
+        except FileNotFoundError:
+            self.skipTest("mpiexec not found")
+        return subprocess.run(
+            [mpiexec, "-n", str(np), str(cli_exe("mpi")), *args],
             cwd=REPO_ROOT,
             env=self.env,
             capture_output=True,
@@ -96,6 +117,7 @@ class KMeansCliE2ETest(unittest.TestCase):
         k: int,
         threads: int,
         seed: int,
+        allow_nonzero_comm: bool = False,
     ) -> None:
         self.assertEqual(set(data.keys()), EXPECTED_JSON_KEYS)
         for int_key in ("max_iter", "chunk", "n", "d", "k", "threads", "seed", "iters_done", "peak_rss_bytes"):
@@ -124,7 +146,8 @@ class KMeansCliE2ETest(unittest.TestCase):
         self.assertEqual(data["k"], k)
         self.assertEqual(data["threads"], threads)
         self.assertEqual(data["seed"], seed)
-        self.assertEqual(float(data["t_comm_ms"]), 0.0)
+        if not allow_nonzero_comm:
+            self.assertEqual(float(data["t_comm_ms"]), 0.0)
         self.assertGreater(data["peak_rss_bytes"], 0)
         self.assertAlmostEqual(
             float(data["t_total_ms"]),
@@ -243,7 +266,7 @@ class KMeansCliE2ETest(unittest.TestCase):
             d_max = strict_json_loads(proc_max.stdout)
             self.assert_valid_json_payload(
                 d_max, "seq", "forgy", False, "tol", 1, 0.0,
-                "static", 0, 2000, 12, 16, 1, 42,
+                "static", 0, 2000, 18, 16, 1, 42,
             )
             self.assertEqual(d_max["iters_done"], 1)
             self.assertIs(d_max["converged"], False)
@@ -262,11 +285,11 @@ class KMeansCliE2ETest(unittest.TestCase):
             self.assertIn("peak_rss_bytes=", proc_txt.stdout)
 
     def test_n_and_d_slicing_equivalence_and_full_defaults(self) -> None:
-        # Verify --n X --d Y on SAMPLE_BIN (2000 x 12) matches a standalone X x Y binary.
+        # Verify --n X --d Y on SAMPLE_BIN (2000 x 18) matches a standalone X x Y binary.
         full_vals = rb.BIN_HEADER
         raw = SAMPLE_BIN.read_bytes()
         magic, version, n_full, d_full = full_vals.unpack_from(raw, 0)
-        self.assertEqual((magic, version, n_full, d_full), (b"TTSS", 1, 2000, 12))
+        self.assertEqual((magic, version, n_full, d_full), (b"TTSS", 1, 2000, 18))
 
         sub_n, sub_d = 120, 5
         sliced_vals: list[float] = []
@@ -295,7 +318,7 @@ class KMeansCliE2ETest(unittest.TestCase):
         p_n_only = self.run_cli("seq", [
             "--input", str(SAMPLE_BIN), "--variant", "seq", "--k", "4", "--n", "150", "--json",
         ])
-        self.assertEqual(strict_json_loads(p_n_only.stdout)["d"], 12)
+        self.assertEqual(strict_json_loads(p_n_only.stdout)["d"], 18)
 
         p_d_only = self.run_cli("seq", [
             "--input", str(SAMPLE_BIN), "--variant", "seq", "--k", "4", "--d", "4", "--json",
@@ -346,7 +369,7 @@ class KMeansCliE2ETest(unittest.TestCase):
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "10", "--n", "5"]),
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "3000"]),
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--n", "2001"]),
-            ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--d", "13"]),
+            ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--d", "19"]),
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--max-iter", "0"]),
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--tol", "-0.1"]),
             ("omp", ["--input", str(SAMPLE_BIN), "--variant", "omp_critical", "--k", "4", "--tol", "nan"]),
@@ -394,6 +417,67 @@ class KMeansCliE2ETest(unittest.TestCase):
                     "--input", str(p), "--variant", "seq", "--k", "2", "--json",
                 ])
                 self.assertEqual(proc.returncode, 3, msg=f"expected exit 3 for {p.name}, got {proc.returncode}: {proc.stderr}")
+                self.assertEqual(proc.stdout, "")
+
+    def test_mpi_cli_json_sse_log_and_exit_codes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            sse_path = tdir / "mpi_sse.csv"
+
+            for np_val in (1, 2):
+                sse_path.write_text("stale,header,col3,col4\n" + ("1,9999.123456789,10,1.5\n" * 40), encoding="utf-8")
+                proc = self.run_mpi_cli(np_val, [
+                    f"--input={SAMPLE_BIN}",
+                    "--variant=mpi",
+                    "--k=8",
+                    "--n=400",
+                    "--d=6",
+                    "--init=forgy",
+                    "--init-omp=0",
+                    "--mode=fixed_iter",
+                    "--max-iter=3",
+                    "--tol=1e-6",
+                    "--seed=42",
+                    f"--threads={np_val}",
+                    "--schedule=dynamic",
+                    "--chunk=4",
+                    f"--sse-log={sse_path}",
+                    "--json",
+                ])
+                self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+                data = strict_json_loads(proc.stdout)
+                self.assert_valid_json_payload(
+                    data, "mpi", "forgy", False, "fixed_iter", 3, 1e-6,
+                    "mpi", 0, 400, 6, 8, np_val, 42, allow_nonzero_comm=True,
+                )
+                self.assertEqual(data["iters_done"], 3)
+                lines = sse_path.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(len(lines), 4)
+                self.assertAlmostEqual(float(lines[-1].split(",")[1]), float(data["final_sse"]), places=9)
+
+            proc_txt = self.run_mpi_cli(2, [
+                "--input", str(SAMPLE_BIN), "--variant", "mpi", "--k", "4", "--max-iter", "2", "--threads", "1",
+            ])
+            self.assertEqual(proc_txt.returncode, 0, msg=proc_txt.stderr)
+            self.assertEqual(proc_txt.stdout.count("variant=mpi"), 1)
+            self.assertIn("threads=2", proc_txt.stdout)
+
+            bad_nan = tdir / "mpi_nan.bin"
+            write_raw_bin(bad_nan, b"TTSS", 1, 2, 2, [0.0, math.nan, 1.0, 1.0])
+
+            err_cases = [
+                (1, ["--input", str(tdir / "missing.bin"), "--variant", "mpi", "--k", "2", "--json"]),
+                (1, ["--input", str(SAMPLE_BIN), "--variant", "mpi", "--k", "4", "--max-iter", "1",
+                     "--sse-log", str(tdir / "missing_dir" / "sse.csv"), "--json"]),
+                (2, ["--input", str(SAMPLE_BIN), "--variant", "seq", "--k", "4"]),
+                (2, ["--input", str(SAMPLE_BIN), "--variant", "mpi", "--k", "4", "--init-omp", "1"]),
+                (2, ["--input", str(SAMPLE_BIN), "--variant", "mpi", "--k", "4", "--threads", "99"]),
+                (2, ["--input", str(SAMPLE_BIN), "--variant", "mpi", "--k", "5000"]),
+                (3, ["--input", str(bad_nan), "--variant", "mpi", "--k", "2", "--json"]),
+            ]
+            for expected_rc, args in err_cases:
+                proc = self.run_mpi_cli(2, args)
+                self.assertEqual(proc.returncode, expected_rc, msg=f"args={args} stderr={proc.stderr}")
                 self.assertEqual(proc.stdout, "")
 
 
@@ -540,11 +624,12 @@ class RunBenchmarksUnitTest(unittest.TestCase):
         self.assertEqual({(c.schedule, c.chunk) for c in e08}, {("static", 0), ("dynamic", 1024), ("guided", 1024)})
 
         t25 = rb.build_experiments(["E09", "E10", "E11", "E12", "E13", "E16"], p_opt=12, threads_list=[12])
-        self.assertEqual(len(t25), 45)  # E09(4)+E10(4)+E11(4)+E12(12)+E13(12)+E16(9)
+        self.assertEqual(len(t25), 49)  # E09(4)+E10(4)+E11(4)+E12(16)+E13(12)+E16(9)
         self.assertEqual([c.input_path for c in t25 if c.exp_id == "E12"][::4], [
-            "data/processed/electric_motor_n1000000_d4.bin",
-            "data/processed/electric_motor_n1000000_d8.bin",
-            "data/processed/electric_motor_n1000000_d12.bin",
+            "data/processed/susy_n1000000_d4.bin",
+            "data/processed/susy_n1000000_d8.bin",
+            "data/processed/susy_n1000000_d12.bin",
+            "data/processed/susy_n1000000_d18.bin",
         ])
         self.assertEqual(sorted({c.k for c in t25 if c.exp_id == "E13"}), [8, 32, 128])
         self.assertEqual({c.variant for c in t25 if c.exp_id == "E16"}, {

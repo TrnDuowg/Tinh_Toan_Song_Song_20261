@@ -82,11 +82,11 @@ Quy tắc thực thi và kiểm tra theo đúng thứ tự:
 5. Quét toàn bộ `eff_n * eff_d` phần tử vừa nạp: nếu có bất kỳ phần tử nào `!std::isfinite(val)` (`NaN`/`Inf`) -> ném `BinFormatError` (CLI trả mã `3`).
 
 ### 2.3. Quy chuẩn tiền xử lý `prepare_kaggle.py` & `gen_large_synthetic.py`
-1. **`scripts/prepare_kaggle.py` (dữ liệu Kaggle *Electric Motor Temperature*):**
-   - **Cờ CLI:** `--raw-csv` (mặc định `data/raw/measures_v2.csv`), `--out-dir` (mặc định `data/processed`), `--seed` (mặc định `42`), `--sample-out` (tùy chọn xuất mẫu `< 1 MB` vào `data/sample/`).
-   - **Quy trình tất định:** Đọc `measures_v2.csv`, kiểm tra không có `NaN`/`Inf`/ô rỗng (nếu có -> thoát lỗi khác `0`), loại bỏ cột `profile_id` giữ đúng `12` cột thực theo thứ tự gốc (`u_q, coolant, stator_winding, u_d, stator_tooth, motor_speed, i_d, i_q, pm, stator_yoke, ambient, torque`).
-   - **Chuẩn hóa Z-score duy nhất:** Tính `mean` và `std` với `ddof=0` (`numpy.std(arr, axis=0, ddof=0)`) **một lần trên toàn bộ tập 1,330,000 dòng sạch**, lưu `mean`, `std`, `N`, `D`, `seed`, `sha256` vào `data/processed/electric_motor_stats.json`. Nếu cột có `std <= 1e-12`, gán cột chuẩn hóa bằng `0.0`.
-   - **Trộn & cắt lát:** Trộn toàn cục 1 lần bằng `rng = np.random.default_rng(seed); perm = rng.permutation(len(arr))`. Xuất bản đầy đủ (`N=1330000, D=12`) cùng các bản cắt sẵn (nếu tạo trước) từ tiền tố `[:N, :D]` qua `np.ascontiguousarray(sub, dtype="<f8")`, kiểm tra `np.isfinite(sub).all()` trước khi ghi `.bin` 24-byte header (`<4sIQQ`).
+1. **`scripts/prepare_kaggle.py` (dữ liệu UCI / Kaggle *SUSY*):**
+   - **Cờ CLI:** `--raw-csv` (mặc định `data/raw/SUSY.csv.gz`), `--out-dir` (mặc định `data/processed`), `--seed` (mặc định `42`), `--sample-out` (tùy chọn xuất mẫu `< 1 MB` vào `data/sample/susy_sample.bin`).
+   - **Quy trình tất định:** Đọc `SUSY.csv.gz` (`header=None`), bỏ cột `0` nhãn phân lớp, giữ đúng `18` cột đặc trưng số (`lepton_1_pT` .. `cos_theta_r1`), kiểm tra không có `NaN`/`Inf`/ô rỗng (nếu có -> thoát lỗi khác `0`).
+   - **Chuẩn hóa Z-score duy nhất:** Tính `mean` và `std` với `ddof=0` (`numpy.std(arr, axis=0, ddof=0)`) **một lần trên toàn bộ tập `5,000,000` dòng sạch**, lưu `dataset`, `N`, `D`, `seed`, `features`, `mean`, `std`, `sha256` vào `data/processed/susy_stats.json`. Nếu cột có `std <= 1e-12`, gán cột chuẩn hóa bằng `0.0`.
+   - **Trộn & cắt lát:** Trộn toàn cục 1 lần bằng `rng = np.random.default_rng(seed); perm = rng.permutation(len(arr))`. Xuất bản đầy đủ (`N=5000000, D=18`) cùng các bản cắt sẵn từ tiền tố `[:N, :D]` (`N = {100k, 500k, 1M}`, `D = {4, 8, 12}` tại `N=1M`) qua `np.ascontiguousarray(sub, dtype="<f8")`, kiểm tra `np.isfinite(sub).all()` trước khi ghi `.bin` 24-byte header (`<4sIQQ`).
 2. **`scripts/gen_large_synthetic.py` (dữ liệu tổng hợp cho test biên, `E08` & dự phòng):**
    - **Cờ CLI:** `--dist` (`uniform` | `skewed`), `--n` (mặc định `1000000`), `--d` (mặc định `12`), `--k` (mặc định `32`), `--std` (mặc định `0.8`), `--seed` (mặc định `42`), `--out` (bắt buộc).
    - **Phân phối:**
@@ -407,17 +407,17 @@ Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, 
   - `E03`: `N = 1e8` hoặc `5e7` (theo ngưỡng RAM máy A1 ở `T04`), `p = 1..lõi vật lý..SMT`, 5 biến thể + `Peak RSS`.
   - `E04`: `N` lớn nhất của `E03`, đối chiếu trực tiếp `omp_false_sharing` với `omp_padded`.
   - `E17` *(mở rộng MPI tinh gọn)*: `N = 1e7`, `p = 1..lõi vật lý..SMT` tiến trình (`mpiexec -n p`), đối chiếu trực tiếp `dot_mpi` (`MPI_Reduce(..., MPI_SUM, 0)`) với `dot_seq` và `dot_omp_reduction`, kèm tổng `Peak RSS` của `p` tiến trình.
-- **Bài A2 (`E05–E15`, `E18`, chạy trên máy chuẩn A2 `i5-13420H` của Dương, dữ liệu *Electric Motor Temperature* trừ `E08` có thêm `skewed` từ `gen_large_synthetic.py`):**
-  - `E05`: `N = 1e6`, `D = 12`, `K = 32`, `fixed_iter = 20`, `p = 1..8..12` (`seq`, `seq_simd`, `omp_thread_local`, `omp_fused_padded_simd`).
-  - `E06`: `N = 100k`, `D = 12`, `K = 32`, `fixed_iter = 20`, `p = p_opt` (`omp_critical`, `omp_atomic`, `omp_thread_local`, `omp_fused_padded_simd`).
-  - `E07`: `N = 1e6`, `D = 12`, `K = 32`, `p = p_opt`, trần `120s` (nếu vượt hạ xuống `5` iter với `>= 5` lượt hoặc ghi `TIMEOUT`).
-  - `E08`: `N = 1e6`, `K = 32`, lịch `static`, `dynamic(1024)`, `guided(1024)` trên cả dữ liệu đều và dữ liệu `skewed` (`omp_thread_local`, `omp_fused_padded_simd`).
-  - `E09–E11`: Quét `N = {100k, 500k, 1.33M}`, `D = 12`, `K = 32`, `p = p_opt` (`seq`, `seq_simd`, `omp_thread_local`, `omp_fused_padded_simd`).
-  - `E12`: Quét `D = {4, 8, 12}`, `N = 1e6`, `K = 32`, `p = p_opt`.
-  - `E13`: Quét `K = {8, 32, 128}`, `N = 1e6`, `D = 12`, `p = p_opt` + đối chiếu `Peak RSS`.
-  - `E14`: Tốc độ `init_kmeanspp` tuần tự vs song song ở `N = {100k, 1.33M}`, `K = {32, 128}`, `p = 1` và `p = p_opt`.
-  - `E15`: Chất lượng hội tụ (`mode = tol`, `tol = 1e-6`, `max_iter = 100`), `N = 1e6`, `D = 12`, `K = 32`, `5` seeds, so sánh `forgy` và `kmeanspp` (`seq`, `omp_fused_padded_simd`), xuất `--sse-log`.
-  - `E18` *(mở rộng MPI tinh gọn)*: cấu hình neo `N = 1e6, D = 12, K = 32, fixed_iter = 20` và thêm mốc `K = 128` với `p = {1, 2, 4, 8}` tiến trình (`mpiexec -n p`), đối chiếu trực tiếp `kmeans_mpi` (chia đều `N/p` điểm, `MPI_Bcast` tâm ban đầu, `MPI_Allreduce` cộng gộp tâm/bộ đếm/SSE và đo tách `t_comm_ms`, cộng tổng `Peak RSS` toàn `p` tiến trình) với `kmeans_seq`, `omp_thread_local` và `omp_fused_padded_simd`.
+- **Bài A2 (`E05–E15`, `E18`, chạy trên máy chuẩn A2 `i5-13420H` của Dương, dữ liệu *SUSY* `5M x 18` trừ `E08` có thêm `skewed` từ `gen_large_synthetic.py`):**
+  - `E05`: `N = 5M`, `D = 18`, `K = 32`, `fixed_iter = 20`, `p = 1..8..12` (`seq`, `seq_simd`, `omp_thread_local`, `omp_fused_padded_simd`).
+  - `E06`: `N = 100k`, `D = 18`, `K = 32`, `fixed_iter = 20`, `p = p_opt` (`omp_critical`, `omp_atomic`, `omp_thread_local`, `omp_fused_padded_simd`).
+  - `E07`: `N = 1M`, `D = 18`, `K = 32`, `p = p_opt`, trần `120s` (nếu vượt hạ xuống `5` iter với `>= 5` lượt hoặc ghi `TIMEOUT`).
+  - `E08`: `N = 1M`, `D = 18`, `K = 32`, lịch `static`, `dynamic(1024)`, `guided(1024)` trên cả dữ liệu đều và dữ liệu `skewed` (`omp_thread_local`, `omp_fused_padded_simd`).
+  - `E09–E11`: Quét `N = {100k, 1M, 5M}`, `D = 18`, `K = 32`, `p = p_opt` (`seq`, `seq_simd`, `omp_thread_local`, `omp_fused_padded_simd`).
+  - `E12`: Quét `D = {4, 8, 12, 18}`, `N = 1M`, `K = 32`, `p = p_opt`.
+  - `E13`: Quét `K = {8, 32, 128}`, `N = 1M`, `D = 18`, `p = p_opt` + đối chiếu `Peak RSS`.
+  - `E14`: Tốc độ `init_kmeanspp` tuần tự vs song song ở `N = {100k, 5M}`, `K = {32, 128}`, `D = 18`, `p = 1` và `p = p_opt`.
+  - `E15`: Chất lượng hội tụ (`mode = tol`, `tol = 1e-6`, `max_iter = 100`), `N = 1M`, `D = 18`, `K = 32`, `5` seeds, so sánh `forgy` và `kmeanspp` (`seq`, `omp_fused_padded_simd`), xuất `--sse-log`.
+  - `E18` *(mở rộng MPI tinh gọn)*: cấu hình neo `N = 1M, D = 18, K = 32, fixed_iter = 20` và thêm mốc `K = 128` với `p = {1, 2, 4, 8}` tiến trình (`mpiexec -n p`), đối chiếu trực tiếp `kmeans_mpi` (chia đều `N/p` điểm, `MPI_Bcast` tâm ban đầu, `MPI_Allreduce` cộng gộp tâm/bộ đếm/SSE và đo tách `t_comm_ms`, cộng tổng `Peak RSS` toàn `p` tiến trình) với `kmeans_seq`, `omp_thread_local` và `omp_fused_padded_simd`.
 
 ### 8.1. Cấu hình máy chuẩn đo thực nghiệm (`T04`)
 
@@ -432,4 +432,4 @@ Thư mục kết quả: `results/raw/`, `results/raw/sse/`, `results/summary/`, 
 | **Trình biên dịch & OpenMP** | `g++ 16.2.0` (MSYS2 UCRT64, `C:\msys64\ucrt64\bin`) + `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1` (`mingw32-make`) | `g++ 16.2.0` (MSYS2 UCRT64) + `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1` (`mingw32-make`) |
 | **MPI đối chiếu** | Cần cài SDK MS-MPI MSYS2 (`mingw-w64-ucrt-x86_64-msmpi`) + MS-MPI Runtime (`mpiexec`) cho `E17` | Đã cài `ucrt64/mingw-w64-ucrt-x86_64-msmpi 10.1.1-27` (`-lmsmpi`) + Microsoft MPI Runtime `10.1.12498.52` |
 | **Python** | `Python 3.13.15` | `Python 3.14.3` |
-| **Ghi chú biên lớn** | `E03` (`A1`): `N = 1e8` (2 vector `double` ≈ `1.6 GB`) khả thi khi tắt app nền; dự phòng `N = 5e7` (≈ `800 MB`) nếu RAM trống hẹp | `E11` (`A2`): toàn bộ `1.33M × 12` (≈ `128 MB`), đủ dư dả cho cả bản `kmeans_mpi` `8` tiến trình |
+| **Ghi chú biên lớn** | `E03` (`A1`): `N = 1e8` (2 vector `double` ≈ `1.6 GB`) khả thi khi tắt app nền; dự phòng `N = 5e7` (≈ `800 MB`) nếu RAM trống hẹp | `E11` (`A2`): toàn bộ `5M × 18` (≈ `720 MB`), đủ dư dả cho cả bản `kmeans_mpi` `8` tiến trình |

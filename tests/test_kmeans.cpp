@@ -804,7 +804,7 @@ void verify_omp_fixed_iter_equivalence(const bin_io::MatrixData& m,
 
 void test_parallel_vs_seq_samples() {
     const std::vector<std::string> sample_files = {
-        "data/sample/motor_sample.bin",
+        "data/sample/susy_sample.bin",
         "data/sample/synthetic_uniform_n2000_d12_k4.bin",
         "data/sample/synthetic_skewed_n2000_d12_k4.bin"
     };
@@ -813,7 +813,7 @@ void test_parallel_vs_seq_samples() {
 
     for (const auto& path : sample_files) {
         const bin_io::MatrixData m = bin_io::load_matrix(path);
-        CHECK(m.n == 2000ULL && m.d == 12ULL);
+        CHECK(m.n == 2000ULL && (m.d == 12ULL || m.d == 18ULL));
 
         for (std::uint64_t k : ks) {
             ttss_kmeans::KMeansConfig cfg_seq;
@@ -848,7 +848,7 @@ void test_parallel_vs_seq_samples() {
 
 void test_schedules_and_chunks() {
     const std::vector<std::string> files = {
-        "data/sample/motor_sample.bin",
+        "data/sample/susy_sample.bin",
         "data/sample/synthetic_skewed_n2000_d12_k4.bin"
     };
     const std::vector<ttss_kmeans::OmpScheduleKind> schedules = {
@@ -1008,7 +1008,7 @@ void test_threads_exceed_n_and_high_dim_and_negative_coords() {
 
 void test_bin_slicing_integration() {
     const bin_io::MatrixData sliced =
-        bin_io::load_matrix("data/sample/motor_sample.bin", 500ULL, 7ULL);
+        bin_io::load_matrix("data/sample/susy_sample.bin", 500ULL, 7ULL);
     CHECK(sliced.n == 500ULL && sliced.d == 7ULL);
 
     ttss_kmeans::KMeansConfig cfg_seq;
@@ -1275,7 +1275,7 @@ void test_kmeanspp_integration() {
 
     // 2. Sample .bin files: KMeansPP (init_parallel=0 & 1) across seq, seq_simd, and all 4 omp_*.
     for (const std::string& path :
-         {std::string("data/sample/motor_sample.bin"),
+         {std::string("data/sample/susy_sample.bin"),
           std::string("data/sample/synthetic_uniform_n2000_d12_k4.bin"),
           std::string("data/sample/synthetic_skewed_n2000_d12_k4.bin")}) {
         const bin_io::MatrixData m = bin_io::load_matrix(path);
@@ -1428,7 +1428,7 @@ void test_kmeanspp_integration() {
 }
 
 void test_sse_log_integration() {
-    const bin_io::MatrixData m = bin_io::load_matrix("data/sample/motor_sample.bin");
+    const bin_io::MatrixData m = bin_io::load_matrix("data/sample/susy_sample.bin");
 
     for (const RunnerSpec& spec : make_single_runners()) {
         for (ttss_kmeans::KMeansRunMode mode :
@@ -1512,7 +1512,7 @@ void test_fixed_iter_and_tol_equivalence() {
     //    KMeansPP shared centroids): rel_sse_diff < 1e-6 at every iteration and final_sse.
     const std::vector<int> p_levels = {1, 2, 4, 8, 12};
     for (const std::string& path :
-         {std::string("data/sample/motor_sample.bin"),
+         {std::string("data/sample/susy_sample.bin"),
           std::string("data/sample/synthetic_skewed_n2000_d12_k4.bin")}) {
         const bin_io::MatrixData m = bin_io::load_matrix(path);
         for (ttss_kmeans::InitMethod init_m :
@@ -1564,7 +1564,7 @@ void test_fixed_iter_and_tol_equivalence() {
     //    flips on multi-threaded runs while enforcing convergence & oracle invariants across Seq,
     //    SeqSimd, and all 4 OMP variants for p={1,2,4,8,12}).
     {
-        const bin_io::MatrixData m = bin_io::load_matrix("data/sample/motor_sample.bin");
+        const bin_io::MatrixData m = bin_io::load_matrix("data/sample/susy_sample.bin");
 
         // Exact-tie Voronoi fixture: in IEEE 754 double, 25.0 + 1e-26 == 25.0, so (5, +-1e-13)
         // are exact ties between (0,0) and (10,0) -> deterministic convergence in 2 iterations.

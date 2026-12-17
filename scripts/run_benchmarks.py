@@ -949,10 +949,9 @@ def build_experiments(
     e15_seeds: Sequence[int] = (42, 43, 44, 45, 46),
 ) -> List[BenchCase]:
     cases: List[BenchCase] = []
-    f_100k = "data/processed/electric_motor_n100000_d12.bin"
-    f_500k = "data/processed/electric_motor_n500000_d12.bin"
-    f_1m = "data/processed/electric_motor_n1000000_d12.bin"
-    f_133m = "data/processed/electric_motor_n1330816_d12.bin"
+    f_100k = "data/processed/susy_n100000_d18.bin"
+    f_1m = "data/processed/susy_n1000000_d18.bin"
+    f_5m = "data/processed/susy_n5000000_d18.bin"
 
     for exp_id in exp_ids:
         if exp_id == "smoke_n100k":
@@ -976,11 +975,11 @@ def build_experiments(
                     threads=t, seed=42, log_sse=True,
                 ))
         elif exp_id == "E05":
-            cases.append(BenchCase(problem="A2-KMeans", exp_id="E05", variant="seq", input_path=f_1m, threads=1))
-            cases.append(BenchCase(problem="A2-KMeans", exp_id="E05", variant="seq_simd", input_path=f_1m, threads=1))
+            cases.append(BenchCase(problem="A2-KMeans", exp_id="E05", variant="seq", input_path=f_5m, threads=1))
+            cases.append(BenchCase(problem="A2-KMeans", exp_id="E05", variant="seq_simd", input_path=f_5m, threads=1))
             for v in ("omp_thread_local", "omp_fused_padded_simd"):
                 for p in threads_list:
-                    cases.append(BenchCase(problem="A2-KMeans", exp_id="E05", variant=v, input_path=f_1m, threads=p))
+                    cases.append(BenchCase(problem="A2-KMeans", exp_id="E05", variant=v, input_path=f_5m, threads=p))
         elif exp_id == "E06":
             cases.append(BenchCase(problem="A2-KMeans", exp_id="E06", variant="seq", input_path=f_100k, threads=1))
             for v in ("omp_critical", "omp_atomic", "omp_thread_local", "omp_fused_padded_simd"):
@@ -991,8 +990,8 @@ def build_experiments(
                 cases.append(BenchCase(problem="A2-KMeans", exp_id="E07", variant=v, input_path=f_1m, max_iter=e07_max_iter, threads=p_opt))
         elif exp_id == "E08":
             for path in (
-                "data/processed/synthetic_uniform_n1000000_d12_k32.bin",
-                "data/processed/synthetic_skewed_n1000000_d12_k32.bin",
+                "data/processed/synthetic_uniform_n1000000_d18_k32.bin",
+                "data/processed/synthetic_skewed_n1000000_d18_k32.bin",
             ):
                 cases.append(BenchCase(problem="A2-KMeans", exp_id="E08", variant="seq", input_path=path, threads=1))
                 for v in ("omp_thread_local", "omp_fused_padded_simd"):
@@ -1002,13 +1001,13 @@ def build_experiments(
                             input_path=path, threads=p_opt, schedule=sched, chunk=chunk,
                         ))
         elif exp_id in ("E09", "E10", "E11"):
-            path = {"E09": f_100k, "E10": f_500k, "E11": f_133m}[exp_id]
+            path = {"E09": f_100k, "E10": f_1m, "E11": f_5m}[exp_id]
             for v in ("seq", "seq_simd", "omp_thread_local", "omp_fused_padded_simd"):
                 t = 1 if v in ("seq", "seq_simd") else p_opt
                 cases.append(BenchCase(problem="A2-KMeans", exp_id=exp_id, variant=v, input_path=path, threads=t))
         elif exp_id == "E12":
-            for d_val in (4, 8, 12):
-                path = f"data/processed/electric_motor_n1000000_d{d_val}.bin"
+            for d_val in (4, 8, 12, 18):
+                path = f"data/processed/susy_n1000000_d{d_val}.bin"
                 for v in ("seq", "seq_simd", "omp_thread_local", "omp_fused_padded_simd"):
                     t = 1 if v in ("seq", "seq_simd") else p_opt
                     cases.append(BenchCase(problem="A2-KMeans", exp_id="E12", variant=v, input_path=path, threads=t))
@@ -1018,7 +1017,7 @@ def build_experiments(
                     t = 1 if v in ("seq", "seq_simd") else p_opt
                     cases.append(BenchCase(problem="A2-KMeans", exp_id="E13", variant=v, input_path=f_1m, k=k_val, threads=t))
         elif exp_id == "E14":
-            for path in (f_100k, f_133m):
+            for path in (f_100k, f_5m):
                 for k_val in (32, 128):
                     cases.append(BenchCase(
                         problem="A2-KMeans", exp_id="E14", variant="seq",
@@ -1080,8 +1079,8 @@ def build_experiments(
 
 def maybe_generate_synthetic(repo_root: Path, cases: Sequence[BenchCase], env: Dict[str, str]) -> None:
     specs = {
-        "data/processed/synthetic_uniform_n1000000_d12_k32.bin": ("uniform", 1_000_000, 12, 32),
-        "data/processed/synthetic_skewed_n1000000_d12_k32.bin": ("skewed", 1_000_000, 12, 32),
+        "data/processed/synthetic_uniform_n1000000_d18_k32.bin": ("uniform", 1_000_000, 18, 32),
+        "data/processed/synthetic_skewed_n1000000_d18_k32.bin": ("skewed", 1_000_000, 18, 32),
         "data/processed/synthetic_uniform_n1000000_d8_k32.bin": ("uniform", 1_000_000, 8, 32),
         "data/processed/synthetic_uniform_n1000000_d32_k32.bin": ("uniform", 1_000_000, 32, 32),
         "data/processed/synthetic_uniform_n1000000_d64_k32.bin": ("uniform", 1_000_000, 64, 32),
