@@ -87,7 +87,7 @@ class TestPerf(unittest.TestCase):
         text = data.decode("utf-8")
         for exp in ("E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E16"):
             self.assertIn(exp, text)
-        self.assertIn("3360.6", text)  # E05 fused p=12, t_compute median
+        self.assertIn("3274.8", text)  # E05 fused p=12, t_compute median
         self.assertIn("730.8", text)  # Peak RSS MiB (E11 N=5M, D=18)
         self.assertIn("synthetic_skewed_n1000000_d18_k32", text)  # E08
 
@@ -147,9 +147,9 @@ class TestInitAndConvergence(unittest.TestCase):
         self.assertEqual(len(cases), 4)
         c = cases[(5000000, 128)]
         self.assertEqual(c["p"], 12)
-        self.assertAlmostEqual(c["seq_ms"], 7729.3249)
-        self.assertAlmostEqual(c["par1_ms"], 10577.1496)
-        self.assertAlmostEqual(c["par_ms"], 3825.713)
+        self.assertAlmostEqual(c["seq_ms"], 6697.3969)
+        self.assertAlmostEqual(c["par1_ms"], 6484.2161)
+        self.assertAlmostEqual(c["par_ms"], 1975.9501)
 
     def test_main_writes_everything_from_any_directory(self):
         before = os.getcwd()
@@ -168,7 +168,7 @@ class TestInitAndConvergence(unittest.TestCase):
         self.assertIn("## E14", text)
         self.assertIn("## E15", text)
         self.assertIn("converged", text)
-        self.assertIn("2.02", text)  # init speedup 7729.32 / 3825.71
+        self.assertIn("3.39", text)  # init speedup 6697.40 / 1975.95
 
 
 if __name__ == "__main__":
