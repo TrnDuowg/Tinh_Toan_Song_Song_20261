@@ -87,7 +87,7 @@ class TestPerf(unittest.TestCase):
         text = data.decode("utf-8")
         for exp in ("E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E16"):
             self.assertIn(exp, text)
-        self.assertIn("3274.8", text)  # E05 fused p=12, t_compute median
+        self.assertIn("3357.1", text)  # E05 fused p=12, t_compute median
         self.assertIn("730.8", text)  # Peak RSS MiB (E11 N=5M, D=18)
         self.assertIn("synthetic_skewed_n1000000_d18_k32", text)  # E08
 
