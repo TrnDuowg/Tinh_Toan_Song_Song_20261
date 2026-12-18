@@ -16,6 +16,6 @@
     "asan": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fopenmp -DTARGET_ASAN"
   },
   "python_version": "3.14.3",
-  "git_commit": "1f4ca9c-dirty",
-  "captured_at_utc": "2026-12-18T14:20:14Z"
+  "git_commit": "0402e46-dirty",
+  "captured_at_utc": "2026-12-18T14:51:00Z"
 }
