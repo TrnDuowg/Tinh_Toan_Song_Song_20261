@@ -34,15 +34,21 @@ DotResult run_dot_seq_simd(const DotConfig& cfg) {
     {
         timer::ScopedTimer t(elapsed_ms);
         for (std::uint32_t rep = 0U; rep < cfg.reps; ++rep) {
-            asm volatile("" ::: "memory");
-            double local = 0.0;
+            dot::BlockTotal total;
+            for (std::uint64_t first = 0; first < n;) {
+                const std::uint64_t end = first + std::min(n - first, dot::kBlockSize);
+                double block = 0.0;
 #if defined(_OPENMP) || defined(_OPENMP_SIMD)
-#pragma omp simd reduction(+ : local)
+#pragma omp simd reduction(+ : block)
 #endif
-            for (std::uint64_t i = 0ULL; i < n; ++i) {
-                local += pa[i] * pb[i];
+                for (std::uint64_t i = first; i < end; ++i) {
+                    block += pa[i] * pb[i];
+                }
+                total.add(block);
+                first = end;
             }
-            sum = local;
+            sum = total.value();
+            asm volatile("" : : "g"(sum) : "memory");
         }
     }
     r.value = sum;

@@ -108,7 +108,7 @@ ASAN_TARGETS := \
 TEST_PREREQS := \
     $(if $(TEST_COMMON_SRC),bin/test/test_common_seq$(EXE) bin/test/test_common_seq_simd$(EXE) bin/test/test_common_omp$(EXE) bin/test/test_common_debug$(EXE),) \
     $(if $(TEST_KMEANS_BASE_READY),bin/test/test_kmeans_base$(EXE) bin/test/test_kmeans_base_debug$(EXE),) \
-    $(if $(TEST_DOT_READY),bin/test/test_dot$(EXE),) \
+    $(if $(TEST_DOT_READY),bin/test/test_dot$(EXE) bin/test/test_dot_debug$(EXE),) \
     $(if $(TEST_KMEANS_READY),bin/test/test_kmeans$(EXE) bin/test/test_kmeans_debug$(EXE),)
 
 TEST_ASAN_PREREQS := \
@@ -221,6 +221,10 @@ bin/test/test_dot$(EXE): build/test/dot/test_dot.o build/test/dot/dot_seq.o buil
 	@$(call MKDIR_P,$(@D))
 	$(CXX) $^ -o $@ $(LDFLAGS_OMP)
 
+bin/test/test_dot_debug$(EXE): $(patsubst %.cpp,build/debug/%.o,$(TEST_DOT_SRCS))
+	@$(call MKDIR_P,$(@D))
+	$(CXX) $^ -o $@ $(LDFLAGS_DEBUG)
+
 bin/test/test_dot_asan$(EXE): $(patsubst %.cpp,build/asan/%.o,$(TEST_DOT_SRCS))
 	@$(call MKDIR_P,$(@D))
 	$(CXX) $^ -o $@ $(LDFLAGS_ASAN)
@@ -284,6 +288,7 @@ else
 endif
 ifneq ($(TEST_DOT_READY),)
 	$(call RUN_BIN,bin/test/test_dot$(EXE))
+	$(call RUN_BIN,bin/test/test_dot_debug$(EXE))
 else
 	@echo [INFO] tests/test_dot.cpp or A1 sources not present yet - skipping test_dot
 endif

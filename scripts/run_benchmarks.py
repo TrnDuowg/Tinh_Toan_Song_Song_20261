@@ -86,10 +86,14 @@ A1_EXPERIMENTS = ["E01", "E02", "E03", "E04"]
 MPI_EXPERIMENTS = ["E17", "E18"]
 ALL_EXP_IDS = ["smoke_n100k", *A1_EXPERIMENTS, *A2_EXPERIMENTS, "E16", *MPI_EXPERIMENTS]
 
+A1_REL_ERROR_LIMIT = 1e-11
+A1_FLOAT_FIELDS = (
+    "t_io_ms", "t_init_ms", "t_compute_ms", "t_total_ms", "bandwidth_gbps",
+    "value", "ref_value", "rel_error",
+)
 REQUIRED_A1_KEYS = {
     "problem", "variant", "n", "threads", "schedule", "chunk", "reps",
-    "t_io_ms", "t_init_ms", "t_compute_ms", "t_total_ms", "bandwidth_gbps",
-    "value", "ref_value", "rel_error", "peak_rss_bytes",
+    "peak_rss_bytes", *A1_FLOAT_FIELDS,
 }
 
 REQUIRED_A2_KEYS = {
@@ -468,6 +472,10 @@ def resolve_win_creationflags(win_high_priority: bool) -> int:
     return 0
 
 
+def _a1_accuracy_ok(rel_error: float) -> bool:
+    return 0.0 <= rel_error < A1_REL_ERROR_LIMIT
+
+
 def run_single_invocation(
     cmd: Sequence[str],
     env: Dict[str, str],
@@ -512,6 +520,18 @@ def run_single_invocation(
     missing_keys = req_keys - payload.keys()
     if missing_keys:
         return "ERROR_SCHEMA", None, f"Missing JSON keys: {sorted(missing_keys)}"
+    if expected_problem == "A1-Dot":
+        for field in A1_FLOAT_FIELDS:
+            value = payload[field]
+            if type(value) not in (float, int) or not -sys.float_info.max <= value <= sys.float_info.max:
+                return "ERROR_SCHEMA", None, f"Expected a finite number in {field}, got {value!r}"
+        for field in ("n", "threads", "chunk", "reps", "peak_rss_bytes"):
+            value = payload[field]
+            minimum = 1 if field in ("threads", "reps") else 0
+            if type(value) is not int or value < minimum:
+                return "ERROR_SCHEMA", None, f"Expected an integer >= {minimum} in {field}, got {value!r}"
+        if not _a1_accuracy_ok(payload["rel_error"]):
+            return "ERROR_ACCURACY", None, f"rel_error={payload['rel_error']!r} outside [0, {A1_REL_ERROR_LIMIT})"
     return "OK", payload, ""
 
 
@@ -825,6 +845,14 @@ def build_a1_summary(raw_rows: Sequence[Dict[str, str]]) -> List[Dict[str, str]]
     key_cols = ["exp_id", "machine_id", "variant", "n", "threads", "schedule", "chunk"]
     grouped: Dict[Tuple[str, ...], List[Dict[str, str]]] = {}
     for r in measured:
+        if r.get("status") == "OK":
+            # CSV đã có từ lượt chạy cũ cũng phải qua ngưỡng trước khi làm baseline.
+            try:
+                valid_accuracy = _a1_accuracy_ok(float(r.get("rel_error", "")))
+            except ValueError:
+                valid_accuracy = False
+            if not valid_accuracy:
+                r = {**r, "status": "ERROR_ACCURACY"}
         grouped.setdefault(tuple(r[c] for c in key_cols), []).append(r)
 
     summary_rows: List[Dict[str, str]] = []
@@ -1236,6 +1264,18 @@ def _run_case_batch(
             status, payload, diag = run_single_invocation(
                 cmd, child_env, case.problem, args.timeout, repo_root, **invoke_kwargs,
             )
+            if case.problem == "A1-Dot" and status == "OK" and payload is not None:
+                expected = {
+                    "variant": "omp_false_sharing" if case.variant == "omp_fs" else case.variant,
+                    "n": case.n, "reps": case.reps, "threads": case.threads,
+                    "schedule": "mpi" if case.variant == "mpi" else case.schedule,
+                    "chunk": 0 if case.variant == "mpi" else case.chunk,
+                }
+                mismatches = [field for field, value in expected.items() if payload[field] != value]
+                if mismatches:
+                    status, payload, diag = "ERROR_SCHEMA", None, f"A1 case mismatch: {', '.join(mismatches)}"
+                elif case.verify != 1:
+                    status, payload, diag = "ERROR_ACCURACY", None, "A1 benchmark requires --verify 1"
             ts = utc_now_iso()
             if status != "OK":
                 if status == "TIMEOUT":

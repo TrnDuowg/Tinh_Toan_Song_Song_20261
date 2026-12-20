@@ -13,12 +13,33 @@
 namespace dot {
 
 inline double gen_a(std::uint64_t i) noexcept {
-    return 1.0 + static_cast<double>(i % 1024ULL) * 1e-3;
+    // Giữ hai lần làm tròn giống build scalar khi target hỗ trợ FMA.
+    return 1.0 + __builtin_assoc_barrier(static_cast<double>(i % 1024ULL) * 1e-3);
 }
 
 inline double gen_b(std::uint64_t i) noexcept {
-    return 0.5 + static_cast<double>((i * 7ULL + 3ULL) % 512ULL) * 1e-3;
+    return 0.5 + __builtin_assoc_barrier(static_cast<double>((i * 7ULL + 3ULL) % 512ULL) * 1e-3);
 }
+
+// Chặn độ dài chuỗi cộng double. Với các tích dương của A1, 4096 số hạng
+// cho cận sai số làm tròn nội khối khoảng 4.6e-13 ở binary64.
+constexpr std::uint64_t kBlockSize = 4096;
+
+class BlockTotal {
+public:
+    void add(double block_sum) noexcept {
+        const double adjusted = block_sum - correction_;
+        const double next = sum_ + adjusted;
+        correction_ = (next - sum_) - adjusted;
+        sum_ = next;
+    }
+
+    double value() const noexcept { return sum_; }
+
+private:
+    double sum_ = 0.0;
+    double correction_ = 0.0;
+};
 
 // Tổng a[i]*b[i] bằng long double + cộng bù Kahan.
 inline long double kahan_reference(const double* a, const double* b,

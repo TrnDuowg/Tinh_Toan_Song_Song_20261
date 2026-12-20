@@ -785,6 +785,66 @@ class RunBenchmarksUnitTest(unittest.TestCase):
         self.assertEqual(a1_sum["omp_padded"]["status"], "PARTIAL_ERROR")
         self.assertEqual(a1_sum["omp_padded"]["t_compute_median_ms"], "")
 
+    def test_a1_rejects_invalid_accuracy_before_recording_results(self) -> None:
+        payload = {
+            "problem": "A1-Dot", "variant": "seq", "n": 20_000_000,
+            "threads": 1, "schedule": "static", "chunk": 0, "reps": 1,
+            "t_io_ms": 0.0, "t_init_ms": 1.0, "t_compute_ms": 2.0, "t_total_ms": 3.0,
+            "bandwidth_gbps": 16.0, "value": 1.0, "ref_value": 1.0,
+            "rel_error": 0.0, "peak_rss_bytes": 1024,
+        }
+        for error_json, expected in (
+            ("0", "OK"), ("9.999e-12", "OK"), ("1e-11", "ERROR_ACCURACY"),
+            ("1.2569984798567536e-11", "ERROR_ACCURACY"), ("-1e-12", "ERROR_ACCURACY"),
+            ("NaN", "ERROR_JSON"), ("1e400", "ERROR_SCHEMA"),
+            ('"0.0"', "ERROR_SCHEMA"), ("false", "ERROR_SCHEMA"),
+        ):
+            with self.subTest(rel_error=error_json):
+                stdout = json.dumps(payload).replace('"rel_error": 0.0', f'"rel_error": {error_json}')
+                cli_result = subprocess.CompletedProcess(["dot_cli"], 0, stdout=stdout, stderr="")
+                with mock.patch.object(rb.subprocess, "run", return_value=cli_result):
+                    status, data, _ = rb.run_single_invocation(["dot_cli"], {}, "A1-Dot", 1.0, REPO_ROOT)
+                self.assertEqual(status, expected)
+                case = rb.BenchCase(problem="A1-Dot", exp_id="E03", variant="seq", n=20_000_000)
+                row = rb.make_a1_row(case, "m1", "unset", "unset", 1, 0, status, data, "abc", "g++", "-O3", "ts")
+                if expected == "OK":
+                    self.assertIsNotNone(data)
+                    self.assertNotEqual(row["t_compute_ms"], "")
+                else:
+                    self.assertIsNone(data)
+                    self.assertEqual(row["t_compute_ms"], "")
+                    self.assertEqual(row["rel_error"], "")
+
+        args = rb.parse_args(["--warmup", "0", "--runs", "1"])
+        for verify, n, expected in ((1, 20_000_000, "OK"), (1, 1, "ERROR_SCHEMA"), (0, 20_000_000, "ERROR_ACCURACY")):
+            with self.subTest(verify=verify, returned_n=n):
+                case = rb.BenchCase(problem="A1-Dot", exp_id="E03", variant="seq", n=20_000_000, verify=verify)
+                stdout = json.dumps({**payload, "n": n})
+                cli_result = subprocess.CompletedProcess(["dot_cli"], 0, stdout=stdout, stderr="")
+                rows = []
+                with mock.patch.object(rb.subprocess, "run", return_value=cli_result):
+                    errors, _ = rb._run_case_batch(
+                        [case], REPO_ROOT, "m1", args, {}, {}, "abc", "g++",
+                        REPO_ROOT, REPO_ROOT, "test", {}, set(), rows, [],
+                    )
+                self.assertEqual(errors, int(expected != "OK"))
+                self.assertEqual(rows[0]["status"], expected)
+                self.assertEqual(rows[0]["n"], "20000000")
+
+    def test_a1_summary_excludes_previously_accepted_invalid_baseline(self) -> None:
+        payload = {
+            "n": 20_000_000, "threads": 1, "t_io_ms": 0.0, "t_init_ms": 1.0,
+            "t_compute_ms": 2.0, "t_total_ms": 3.0, "bandwidth_gbps": 16.0,
+            "value": 1.0, "ref_value": 1.0, "rel_error": 1e-11, "peak_rss_bytes": 1024,
+        }
+        case = rb.BenchCase(problem="A1-Dot", exp_id="E03", variant="seq", n=20_000_000)
+        seq = rb.make_a1_row(case, "m1", "unset", "unset", 1, 0, "OK", payload, "abc", "g++", "-O3", "ts")
+        parallel = {**seq, "variant": "omp_reduction", "threads": "8", "rel_error": "1e-15"}
+        by_variant = {r["variant"]: r for r in rb.build_a1_summary([seq, parallel])}
+        self.assertEqual(by_variant["seq"]["status"], "ERROR")
+        self.assertEqual(by_variant["seq"]["num_runs"], "0")
+        self.assertEqual(by_variant["omp_reduction"]["speedup_vs_seq_median"], "")
+
     def test_run_single_invocation_mocked_and_real_timeout(self) -> None:
         with mock.patch.object(rb.subprocess, "run", side_effect=subprocess.TimeoutExpired(["x"], 0.1)):
             st, pl, _ = rb.run_single_invocation(["x"], {}, "A2-KMeans", 0.1, REPO_ROOT)

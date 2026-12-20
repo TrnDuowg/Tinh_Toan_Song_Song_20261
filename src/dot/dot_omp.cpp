@@ -17,12 +17,15 @@
 
 namespace {
 
-// Một ô tổng riêng chiếm trọn một cache line (64 byte) để tránh false sharing.
-struct alignas(64) PaddedSlot {
-    double v;
-    char pad[56];
+constexpr std::size_t kSlotsPerLine = 64 / sizeof(double);
+
+// Cả hai layout bắt đầu ở biên cache line. Padded chỉ dùng một ô mỗi line.
+template <std::size_t SlotsPerLine>
+struct alignas(64) SlotLine {
+    double values[SlotsPerLine];
 };
-static_assert(sizeof(PaddedSlot) == 64, "PaddedSlot must be exactly one cache line");
+static_assert(sizeof(SlotLine<1>) == 64 && sizeof(SlotLine<kSlotsPerLine>) == 64,
+              "SlotLine must be exactly one cache line");
 
 void configure_runtime(const DotConfig& cfg) {
     omp_set_dynamic(0);
@@ -40,48 +43,54 @@ void configure_runtime(const DotConfig& cfg) {
 // `volatile` ép việc ghi bộ nhớ ở từng vòng lặp để mô hình tranh chấp cache line không bị
 // trình biên dịch đưa vào thanh ghi; chỉ khác nhau ở khoảng cách giữa các ô (8 byte vs 64 byte).
 
-double kernel_false_sharing(const double* pa, const double* pb, std::uint64_t n,
-                            int threads) {
-    std::vector<double> partial(static_cast<std::size_t>(threads), 0.0);
-    double* slots = partial.data();
+template <std::size_t SlotsPerLine>
+double kernel_slots(const double* pa, const double* pb, std::uint64_t n, int threads) {
+    const auto count = static_cast<std::size_t>(threads);
+    std::vector<SlotLine<SlotsPerLine>> partial((count + SlotsPerLine - 1) / SlotsPerLine);
+    auto* slots = partial.data();
 #pragma omp parallel default(none) shared(pa, pb, n, slots)
     {
-        volatile double* slot = slots + omp_get_thread_num();
-#pragma omp for schedule(runtime)
+        const auto tid = static_cast<std::size_t>(omp_get_thread_num());
+        volatile double* slot = &slots[tid / SlotsPerLine].values[tid % SlotsPerLine];
+        dot::BlockTotal total;
+        std::uint64_t remaining = dot::kBlockSize;
+#pragma omp for schedule(runtime) nowait
         for (std::uint64_t i = 0ULL; i < n; ++i) {
             *slot = *slot + pa[i] * pb[i];
+            if (--remaining == 0) {
+                total.add(*slot);
+                *slot = 0.0;
+                remaining = dot::kBlockSize;
+            }
         }
+        total.add(*slot);
+        *slot = total.value();
     }
-    double sum = 0.0;
-    for (double v : partial) {
-        sum += v;
+    dot::BlockTotal total;
+    for (std::size_t tid = 0; tid < count; ++tid) {
+        total.add(slots[tid / SlotsPerLine].values[tid % SlotsPerLine]);
     }
-    return sum;
-}
-
-double kernel_padded(const double* pa, const double* pb, std::uint64_t n, int threads) {
-    std::vector<PaddedSlot> partial(static_cast<std::size_t>(threads), PaddedSlot{0.0, {}});
-    PaddedSlot* slots = partial.data();
-#pragma omp parallel default(none) shared(pa, pb, n, slots)
-    {
-        volatile double* slot = &slots[omp_get_thread_num()].v;
-#pragma omp for schedule(runtime)
-        for (std::uint64_t i = 0ULL; i < n; ++i) {
-            *slot = *slot + pa[i] * pb[i];
-        }
-    }
-    double sum = 0.0;
-    for (const PaddedSlot& s : partial) {
-        sum += s.v;
-    }
-    return sum;
+    return total.value();
 }
 
 double kernel_reduction(const double* pa, const double* pb, std::uint64_t n, int /*threads*/) {
     double sum = 0.0;
-#pragma omp parallel for default(none) shared(pa, pb, n) reduction(+ : sum) schedule(runtime)
-    for (std::uint64_t i = 0ULL; i < n; ++i) {
-        sum += pa[i] * pb[i];
+#pragma omp parallel default(none) shared(pa, pb, n) reduction(+ : sum)
+    {
+        dot::BlockTotal total;
+        double block = 0.0;
+        std::uint64_t remaining = dot::kBlockSize;
+#pragma omp for schedule(runtime) nowait
+        for (std::uint64_t i = 0ULL; i < n; ++i) {
+            block += pa[i] * pb[i];
+            if (--remaining == 0) {
+                total.add(block);
+                block = 0.0;
+                remaining = dot::kBlockSize;
+            }
+        }
+        total.add(block);
+        sum = total.value();
     }
     return sum;
 }
@@ -116,8 +125,8 @@ DotResult run_omp(const DotConfig& cfg, Kernel kernel) {
     {
         timer::ScopedTimer t(elapsed_ms);
         for (std::uint32_t rep = 0U; rep < cfg.reps; ++rep) {
-            asm volatile("" ::: "memory");
             sum = kernel(pa, pb, n, cfg.threads);
+            asm volatile("" : : "g"(sum) : "memory");
         }
     }
     r.value = sum;
@@ -130,11 +139,11 @@ DotResult run_omp(const DotConfig& cfg, Kernel kernel) {
 } // namespace
 
 DotResult run_dot_omp_false_sharing(const DotConfig& cfg) {
-    return run_omp(cfg, kernel_false_sharing);
+    return run_omp(cfg, kernel_slots<kSlotsPerLine>);
 }
 
 DotResult run_dot_omp_padded(const DotConfig& cfg) {
-    return run_omp(cfg, kernel_padded);
+    return run_omp(cfg, kernel_slots<1>);
 }
 
 DotResult run_dot_omp_reduction(const DotConfig& cfg) {
