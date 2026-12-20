@@ -70,7 +70,7 @@ TEST_KMEANS_MPI_SRCS  := tests/test_mpi.cpp src/kmeans/kmeans_mpi.cpp src/kmeans
 TEST_KMEANS_MPI_READY := $(if $(filter 4,$(words $(wildcard $(TEST_KMEANS_MPI_SRCS)))),1,)
 TEST_MPI_READY        := $(TEST_KMEANS_MPI_READY)
 TEST_MPI_MAIN_OBJ     := $(if $(DOT_MPI_READY),build/test_mpi/tests/test_mpi_all.o,build/test_mpi/tests/test_mpi_kmeans.o)
-TEST_MPI_OBJS         := $(TEST_MPI_MAIN_OBJ) build/test_mpi/src/kmeans/kmeans_mpi.o build/test_mpi/src/kmeans/kmeans_init.o build/test/kmeans/kmeans_seq.o $(if $(DOT_MPI_READY),build/test_mpi/src/dot/dot_mpi.o,)
+TEST_MPI_OBJS         := $(TEST_MPI_MAIN_OBJ) build/test_mpi/src/kmeans/kmeans_mpi.o build/test_mpi/src/kmeans/kmeans_init.o build/test/kmeans/kmeans_seq.o $(if $(DOT_MPI_READY),build/mpi/src/dot/dot_mpi.o,)
 
 SEQ_TARGETS := \
     $(if $(DOT_CLI_READY),bin/seq/dot_cli$(EXE),) \
@@ -118,6 +118,7 @@ TEST_ASAN_PREREQS := \
     $(if $(TEST_KMEANS_READY),bin/test/test_kmeans_asan$(EXE),)
 
 TEST_MPI_PREREQS := \
+    $(if $(DOT_MPI_READY),bin/mpi/dot_mpi_cli$(EXE),) \
     $(if $(TEST_COMMON_MPI_SRC),bin/test/test_common_mpi$(EXE),) \
     $(if $(TEST_MPI_READY),bin/test/test_mpi$(EXE),)
 
