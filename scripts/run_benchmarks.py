@@ -483,6 +483,7 @@ def run_single_invocation(
     timeout_sec: float,
     cwd: Path,
     creationflags: int = 0,
+    a1_probe_threads: int = 0,
 ) -> Tuple[str, Optional[Dict[str, object]], str]:
     try:
         run_kwargs: Dict[str, object] = {}
@@ -505,6 +506,21 @@ def run_single_invocation(
     if proc.returncode != 0:
         err_msg = (proc.stderr or proc.stdout or "").strip()
         return f"ERROR_{proc.returncode}", None, err_msg
+    if expected_problem == "A1-Dot":
+        stderr = proc.stderr or ""
+        warning = re.search(r"^libgomp:.*(?:affinity|OMP_PLACES|OMP_PROC_BIND).*", stderr, re.I | re.M)
+        if warning:
+            return "ERROR_AFFINITY", None, warning.group()
+        if a1_probe_threads:
+            effective = dict(re.findall(
+                r"^\s*(?:\[host\]\s+)?(OMP_PROC_BIND|OMP_PLACES)\s*=\s*'([^']*)'",
+                stderr, re.M,
+            ))
+            masks = dict(re.findall(r"^TTSS_A1_AFFINITY (\d+) (\S+)[ \t]*$", stderr, re.M))
+            if (effective.get("OMP_PROC_BIND", "").lower() != "close"
+                    or not effective.get("OMP_PLACES", "").startswith("{")
+                    or len(masks) != a1_probe_threads or len(set(masks.values())) != a1_probe_threads):
+                return "ERROR_AFFINITY", None, "libgomp did not report close binding with distinct core masks"
 
     try:
         def _reject_nonfinite(tok: str) -> None:
@@ -1156,6 +1172,37 @@ def validate_prerequisites(repo_root: Path, cases: Sequence[BenchCase], env: Dic
         raise FileNotFoundError("; ".join(missing))
 
 
+def verify_a1_openmp_affinity(
+    repo_root: Path, cases: Sequence[BenchCase], env: Dict[str, str], args: argparse.Namespace,
+) -> None:
+    omp_case = max(
+        (c for c in cases if c.problem == "A1-Dot" and c.variant.startswith("omp_")),
+        key=lambda c: c.threads, default=None,
+    )
+    if omp_case is None:
+        return
+    child_env, bind, places = build_child_env(omp_case.variant, args.omp_env, env)
+    if (bind.lower(), places.lower()) != ("close", "cores"):
+        return
+
+    # Use the same executable and runtime in a separate process before collecting timings.
+    probe = dataclasses.replace(omp_case, n=1, threads=min(2, omp_case.threads), reps=1, verify=1)
+    child_env.update(
+        OMP_DISPLAY_ENV="TRUE", OMP_DISPLAY_AFFINITY="TRUE",
+        OMP_AFFINITY_FORMAT="TTSS_A1_AFFINITY %n %A",
+    )
+    status, _, diag = run_single_invocation(
+        build_cli_command(repo_root, probe, child_env), child_env, probe.problem,
+        args.timeout, repo_root, a1_probe_threads=probe.threads,
+    )
+    if status != "OK":
+        raise RuntimeError(
+            f"A1 OpenMP affinity preflight failed ({status}): {diag}. "
+            "For an approved unpinned run, set OMP_PROC_BIND=false, unset OMP_PLACES "
+            "and GOMP_CPU_AFFINITY, and pass --omp-env inherit."
+        )
+
+
 def select_p_opt_from_e05(e05_raw_rows: Sequence[Dict[str, str]], physical_cores: int) -> int:
     """Chooses p_opt (>1) from E05 omp_fused_padded_simd medians; prefers physical_cores within 3%."""
     summary = build_a2_summary(e05_raw_rows)
@@ -1410,6 +1457,7 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
             if args.generate_missing_synth:
                 maybe_generate_synthetic(repo_root, e05_cases + rest_preview, env)
             validate_prerequisites(repo_root, e05_cases + rest_preview, env)
+            verify_a1_openmp_affinity(repo_root, rest_preview, env, args)
             write_machine_metadata(meta_path, meta)
 
             errs_05, _ = _run_case_batch(
@@ -1433,6 +1481,7 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
             if args.generate_missing_synth:
                 maybe_generate_synthetic(repo_root, phase2_cases, env)
             validate_prerequisites(repo_root, phase2_cases, env)
+            verify_a1_openmp_affinity(repo_root, phase2_cases, env, args)
             write_machine_metadata(meta_path, meta)
 
         if phase2_cases:

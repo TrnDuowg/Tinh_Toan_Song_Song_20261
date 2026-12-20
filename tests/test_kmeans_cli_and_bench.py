@@ -785,6 +785,44 @@ class RunBenchmarksUnitTest(unittest.TestCase):
         self.assertEqual(a1_sum["omp_padded"]["status"], "PARTIAL_ERROR")
         self.assertEqual(a1_sum["omp_padded"]["t_compute_median_ms"], "")
 
+    def test_a1_pinned_preflight_requires_effective_core_masks(self) -> None:
+        case = rb.BenchCase(problem="A1-Dot", exp_id="E04", variant="omp_false_sharing", threads=8)
+        args = rb.parse_args([])
+        payload = {
+            "problem": "A1-Dot", "variant": case.variant, "n": 1, "threads": 2,
+            "schedule": "static", "chunk": 0, "reps": 1, "t_io_ms": 0.0, "t_init_ms": 0.0,
+            "t_compute_ms": 0.0, "t_total_ms": 0.0, "bandwidth_gbps": 0.0,
+            "value": 0.503, "ref_value": 0.503, "rel_error": 0.0, "peak_rss_bytes": 1024,
+        }
+        report = "  [host] OMP_PROC_BIND = 'CLOSE'\n  [host] OMP_PLACES = '{0,4},{1,5}'\n"
+        masks = "TTSS_A1_AFFINITY 0 0,4\nTTSS_A1_AFFINITY 1 1,5\n"
+        with mock.patch.object(rb.subprocess, "run", return_value=subprocess.CompletedProcess(
+            [], 0, stdout=json.dumps(payload), stderr=report + masks,
+        )) as run:
+            rb.verify_a1_openmp_affinity(REPO_ROOT, [case], {}, args)
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[cmd.index("--n") + 1], "1")
+        self.assertEqual(cmd[cmd.index("--threads") + 1], "2")
+        self.assertEqual(run.call_args.kwargs["env"]["OMP_PLACES"], "cores")
+
+        for stderr in (
+            "libgomp: Affinity not supported on this configuration\n",
+            report.replace("{0,4},{1,5}", "") + masks,
+            report + masks.replace("1 1,5", "1 0,4"),
+        ):
+            with self.subTest(stderr=stderr), mock.patch.object(
+                rb.subprocess, "run",
+                return_value=subprocess.CompletedProcess([], 0, stdout=json.dumps(payload), stderr=stderr),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "ERROR_AFFINITY"):
+                    rb.verify_a1_openmp_affinity(REPO_ROOT, [case], {}, args)
+
+        with mock.patch.object(rb.subprocess, "run") as run:
+            rb.verify_a1_openmp_affinity(
+                REPO_ROOT, [case], {"OMP_PROC_BIND": "false"}, rb.parse_args(["--omp-env", "inherit"]),
+            )
+        run.assert_not_called()
+
     def test_a1_rejects_invalid_accuracy_before_recording_results(self) -> None:
         payload = {
             "problem": "A1-Dot", "variant": "seq", "n": 20_000_000,
