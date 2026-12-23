@@ -1,0 +1,13 @@
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -fno-tree-vectorize -DTARGET_SEQ -c src/dot/main_dot.cpp -o build/seq/src/dot/main_dot.o
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -fno-tree-vectorize -DTARGET_SEQ -c src/dot/dot_seq.cpp -o build/seq/src/dot/dot_seq.o
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -fno-tree-vectorize -DTARGET_SEQ -c src/dot/dot_seq_simd.cpp -o build/seq/src/dot/dot_seq_simd.o
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -fno-tree-vectorize -DTARGET_SEQ -c src/dot/dot_omp.cpp -o build/seq/src/dot/dot_omp.o
+g++ build/seq/src/dot/main_dot.o build/seq/src/dot/dot_seq.o build/seq/src/dot/dot_seq_simd.o build/seq/src/dot/dot_omp.o -o bin/seq/dot_cli.exe -lpsapi
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp -DTARGET_OMP -c src/dot/main_dot.cpp -o build/omp/src/dot/main_dot.o
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp -DTARGET_OMP -c src/dot/dot_seq.cpp -o build/omp/src/dot/dot_seq.o
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp -DTARGET_OMP -c src/dot/dot_seq_simd.cpp -o build/omp/src/dot/dot_seq_simd.o
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp -DTARGET_OMP -c src/dot/dot_omp.cpp -o build/omp/src/dot/dot_omp.o
+g++ build/omp/src/dot/main_dot.o build/omp/src/dot/dot_seq.o build/omp/src/dot/dot_seq_simd.o build/omp/src/dot/dot_omp.o -o bin/omp/dot_cli.exe -fopenmp -lpsapi
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -DTARGET_MPI -c src/dot/main_dot_mpi.cpp -o build/mpi/src/dot/main_dot_mpi.o
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -DTARGET_MPI -c src/dot/dot_mpi.cpp -o build/mpi/src/dot/dot_mpi.o
+g++ build/mpi/src/dot/main_dot_mpi.o build/mpi/src/dot/dot_mpi.o -o bin/mpi/dot_mpi_cli.exe -lmsmpi -lpsapi

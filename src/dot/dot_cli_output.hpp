@@ -4,14 +4,23 @@
 #include "dot/dot_types.hpp"
 
 #include <iomanip>
+#include <cstdlib>
+#include <limits>
 #include <ostream>
 #include <string_view>
 
 namespace dot {
 
 inline void print_json(std::ostream& os, const DotConfig& cfg, std::string_view variant,
-                       std::string_view schedule, const DotResult& r) {
-    os << std::fixed << std::setprecision(6);
+                       std::string_view schedule, const DotResult& r,
+                       const double* t_comm_ms = nullptr) {
+    const char* setting = std::getenv("TTSS_A1_FULL_PRECISION_JSON");
+    const bool full_precision = setting && std::string_view(setting) == "1";
+    if (full_precision) {
+        os << std::defaultfloat << std::setprecision(std::numeric_limits<double>::max_digits10);
+    } else {
+        os << std::fixed << std::setprecision(6);
+    }
     os << "{\n"
        << "  \"problem\": \"A1-Dot\",\n"
        << "  \"variant\": \"" << variant << "\",\n"
@@ -29,8 +38,11 @@ inline void print_json(std::ostream& os, const DotConfig& cfg, std::string_view 
     os << "  \"value\": " << r.value << ",\n"
        << "  \"ref_value\": " << r.ref_value << ",\n"
        << "  \"rel_error\": " << r.rel_error << ",\n"
-       << "  \"peak_rss_bytes\": " << r.peak_rss_bytes << "\n"
-       << "}\n";
+       << "  \"peak_rss_bytes\": " << r.peak_rss_bytes;
+    if (full_precision && t_comm_ms) {
+        os << ",\n  \"t_comm_ms\": " << *t_comm_ms;
+    }
+    os << "\n}\n";
 }
 
 } // namespace dot

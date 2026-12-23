@@ -47,11 +47,11 @@ def make_command(case, env):
     return cmd
 
 
-def validate_payload(case, output):
+def validate_payload(case, output, *, mpi_text=True):
     mpi = case.variant == "mpi"
     expected = dict(problem="A1-Dot", variant=case.variant, n=case.n, threads=case.threads,
                     schedule="mpi" if mpi else "static", chunk=0, reps=case.reps)
-    if mpi:
+    if mpi and mpi_text:
         fields = dict(token.split("=", 1) for token in output.split())
         for name in ("n", "threads", "peak_rss_bytes"):
             fields[name] = int(fields[name])
@@ -87,8 +87,8 @@ def validate_payload(case, output):
     return payload
 
 
-def execute(case, env, run_idx, evidence):
-    cmd = make_command(case, env)
+def execute(case, env, run_idx, evidence, *, command=make_command, validate=validate_payload):
+    cmd = command(case, env)
     started_at = bench.utc_now_iso()
     available_before = psutil.virtual_memory().available
     start = time.perf_counter()
@@ -104,7 +104,7 @@ def execute(case, env, run_idx, evidence):
             record.update(status="INVALID", reason="Unexpected stderr from benchmark")
         else:
             try:
-                record.update(payload=validate_payload(case, result.stdout), status="OK")
+                record.update(payload=validate(case, result.stdout), status="OK")
             except (KeyError, TypeError, ValueError) as exc:
                 record.update(status="INVALID", reason=str(exc))
     except subprocess.TimeoutExpired as exc:

@@ -44,7 +44,7 @@ int run_cli(int argc, char** argv, int rank, int comm_size) {
         const DotResult result = run_dot_mpi(cfg, t_comm_ms);
         if (rank == 0) {
             if (opts.json) {
-                dot::print_json(std::cout, cfg, "mpi", opts.schedule_str, result);
+                dot::print_json(std::cout, cfg, "mpi", opts.schedule_str, result, &t_comm_ms);
             } else {
                 std::cout << "variant=mpi n=" << cfg.n << " threads=" << cfg.threads
                           << std::setprecision(17) << " value=" << result.value
