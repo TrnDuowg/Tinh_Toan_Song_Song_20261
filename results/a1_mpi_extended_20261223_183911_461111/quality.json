@@ -1,0 +1,33 @@
+{
+  "status": "OK",
+  "expected_configurations": 51,
+  "started_at_utc": "2026-12-23T11:39:11Z",
+  "rel_error_limit": 1e-11,
+  "small_mpi_pilot_span_timer_ticks": 38241.00000000001,
+  "warmups": 51,
+  "measured": 357,
+  "configurations_completed": 51,
+  "max_rel_error": 1.4242881026688985e-15,
+  "references": {
+    "1000000": 1145104.305088,
+    "10000000": 11451951.294848,
+    "100000000": 114520419.303168
+  },
+  "elapsed_seconds": 119.7570768000005,
+  "finished_at_utc": "2026-12-23T11:41:11Z",
+  "memory_after": {
+    "total": 16788987904,
+    "available": 5466529792,
+    "percent": 67.4,
+    "used": 11322458112,
+    "free": 5466529792
+  },
+  "pagefile_after": {
+    "total": 20401094656,
+    "used": 479649792,
+    "free": 19921444864,
+    "percent": 2.4,
+    "sin": 0,
+    "sout": 0
+  }
+}

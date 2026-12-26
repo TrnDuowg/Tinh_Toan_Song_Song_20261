@@ -1,0 +1,31 @@
+{
+  "configurations": {
+    "E01": 26,
+    "E02": 26,
+    "E03": 26,
+    "E04": 16,
+    "E17": 17
+  },
+  "official_attempts": {
+    "OK": 888
+  },
+  "warmups": 111,
+  "measured": 777,
+  "elapsed_seconds": 241.35562270000003,
+  "max_rel_error": 1.4242881026688985e-15,
+  "memory_after": {
+    "total": 16788987904,
+    "available": 6664740864,
+    "percent": 60.3,
+    "used": 10124247040,
+    "free": 6664740864
+  },
+  "swap_after": {
+    "total": 20401094656,
+    "used": 367779840,
+    "free": 20033314816,
+    "percent": 1.8,
+    "sin": 0,
+    "sout": 0
+  }
+}

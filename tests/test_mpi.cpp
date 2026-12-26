@@ -1,5 +1,5 @@
-// Multi-process MPI integration & contract tests for Bài A2 K-means.
-// @spec docs/interface_contract.md (§3.1, §3.2, §4.2)
+// Multi-process MPI integration & contract tests for Bài A1 Dot and Bài A2 K-means.
+// @spec docs/interface_contract.md (§3.1, §3.2, §4)
 // Linked against kmeans_seq.o compiled with isolated CXXFLAGS_SEQ (-fno-tree-vectorize).
 
 #include <mpi.h>
@@ -8,6 +8,10 @@
 #include "common/memory.hpp"
 #include "kmeans/kmeans_variants.hpp"
 
+#ifdef HAS_DOT_MPI
+#include "dot/dot_variants.hpp"
+#endif
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -15,6 +19,7 @@
 #include <filesystem>
 #include <iostream>
 #include <limits>
+#include <new>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -191,6 +196,96 @@ bin_io::MatrixData make_separated_clusters(std::uint64_t n,
     return make_matrix(n, d, std::move(vals));
 }
 
+#ifdef HAS_DOT_MPI
+long double dot_reference(std::uint64_t n) {
+    long double sum = 0.0L;
+    long double correction = 0.0L;
+    for (std::uint64_t i = 0; i < n; ++i) {
+        // Oracle độc lập, cố ý làm tròn phép nhân trước phép cộng trong generator.
+        const volatile double scaled_a = static_cast<double>(i % 1024ULL) * 1e-3;
+        const volatile double scaled_b = static_cast<double>((i * 7ULL + 3ULL) % 512ULL) * 1e-3;
+        const double a = 1.0 + scaled_a;
+        const double b = 0.5 + scaled_b;
+        const long double term = static_cast<long double>(a) * static_cast<long double>(b);
+        const long double adjusted = term - correction;
+        const long double next = sum + adjusted;
+        correction = (next - sum) - adjusted;
+        sum = next;
+    }
+    return sum;
+}
+
+void test_dot_mpi(int& local_failures, int rank, int comm_size) {
+    DotConfig cfg;
+    cfg.variant = DotVariant::Mpi;
+    cfg.threads = comm_size;
+    cfg.reps = 3;
+
+    const std::uint64_t local_peak_before = memory::get_peak_rss_bytes();
+    std::uint64_t total_peak_before = 0;
+    MPI_Reduce(&local_peak_before, &total_peak_before, 1, MPI_UINT64_T, MPI_SUM, 0, MPI_COMM_WORLD);
+
+    for (const std::uint64_t n : {0ULL, 1ULL, 3ULL, 17ULL, 4097ULL, 1000003ULL}) {
+        cfg.n = n;
+        double t_comm_ms = 0.0;
+        const DotResult result = run_dot_mpi(cfg, t_comm_ms);
+        if (rank == 0) {
+            const std::string tag = "dot MPI N=" + std::to_string(n);
+            const long double ref = dot_reference(n);
+            const long double rel = std::abs(static_cast<long double>(result.value) - ref) /
+                                    std::max(1.0L, std::abs(ref));
+            MPI_CHECK_MSG(rel < 1e-11L, tag);
+            MPI_CHECK_MSG(result.ref_value == static_cast<double>(ref), tag);
+            MPI_CHECK_MSG(result.rel_error >= 0.0 && result.rel_error < 1e-11, tag);
+            MPI_CHECK_MSG(std::abs(static_cast<long double>(result.rel_error) - rel) < 1e-18L, tag);
+            MPI_CHECK_MSG(result.t_io_ms == 0.0, tag);
+            MPI_CHECK_MSG(std::isfinite(result.t_init_ms) && result.t_init_ms >= 0.0, tag);
+            MPI_CHECK_MSG(std::isfinite(result.t_compute_ms) && result.t_compute_ms >= 0.0, tag);
+            MPI_CHECK_MSG(std::isfinite(t_comm_ms) && t_comm_ms >= 0.0 && t_comm_ms <= result.t_compute_ms, tag);
+            MPI_CHECK_MSG(result.t_total_ms == result.t_init_ms + result.t_compute_ms, tag);
+            MPI_CHECK_MSG(result.peak_rss_bytes > 0 && result.peak_rss_bytes >= total_peak_before, tag);
+            if (n == 0) {
+                MPI_CHECK_MSG(result.value == 0.0 && result.rel_error == 0.0 && result.bandwidth_gbps == 0.0, tag);
+            } else {
+                MPI_CHECK_MSG(result.t_compute_ms > 0.0, tag);
+                const double bandwidth = (16.0 * static_cast<double>(n)) / (result.t_compute_ms * 1e6);
+                MPI_CHECK_MSG(rel_close(result.bandwidth_gbps, bandwidth), tag);
+            }
+        }
+    }
+
+    cfg.n = 17;
+    cfg.verify = false;
+    double t_comm_ms = 0.0;
+    const DotResult unchecked = run_dot_mpi(cfg, t_comm_ms);
+    if (rank == 0) {
+        MPI_CHECK(unchecked.ref_value == 0.0 && unchecked.rel_error == 0.0);
+        MPI_CHECK(rel_close(unchecked.value, static_cast<double>(dot_reference(cfg.n)), 1e-11));
+    }
+
+    DotConfig bad = cfg;
+    if (rank == comm_size - 1) {
+        bad.reps = 0;
+    }
+    expect_mpi_throw_all<std::invalid_argument>(local_failures, rank,
+        [&]() { (void)run_dot_mpi(bad, t_comm_ms); }, "dot MPI invalid reps on one rank");
+
+    if (comm_size > 1) {
+        bad = cfg;
+        if (rank != 0) {
+            ++bad.reps;
+        }
+        expect_mpi_throw_all<std::invalid_argument>(local_failures, rank,
+            [&]() { (void)run_dot_mpi(bad, t_comm_ms); }, "dot MPI inconsistent reps");
+    }
+
+    bad = cfg;
+    bad.n = std::numeric_limits<std::uint64_t>::max();
+    expect_mpi_throw_all<std::bad_alloc>(local_failures, rank,
+        [&]() { (void)run_dot_mpi(bad, t_comm_ms); }, "dot MPI oversized local allocation");
+}
+#endif
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -202,6 +297,10 @@ int main(int argc, char** argv) {
     MPI_Comm_size(MPI_COMM_WORLD, &comm_size);
 
     int local_failures = 0;
+
+#ifdef HAS_DOT_MPI
+    test_dot_mpi(local_failures, rank, comm_size);
+#endif
 
     // 1. Equivalence vs run_kmeans_seq on well-separated clusters (N % p != 0)
     {

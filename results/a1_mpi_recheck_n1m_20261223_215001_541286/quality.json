@@ -1,0 +1,11 @@
+{
+  "status": "OK",
+  "started_at_utc": "2026-12-23T14:50:05Z",
+  "reference": 1145104.305088,
+  "configurations": 17,
+  "warmups": 17,
+  "measured": 357,
+  "max_rel_error": 1.1139302451041838e-15,
+  "elapsed_seconds": 22.89894520000007,
+  "finished_at_utc": "2026-12-23T14:50:27Z"
+}

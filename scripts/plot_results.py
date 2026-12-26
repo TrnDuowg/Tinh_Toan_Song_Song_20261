@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Plot the A2 K-means results (E05-E16, E18) from the measured CSV files.
+"""Plot measured A1 dot-product or A2 K-means (E05-E16, E18) results from CSV files.
 
 @spec docs/interface_contract.md (§6.2, §8)
 Usage: python scripts/plot_results.py
+       python scripts/plot_results.py --a1-dir results/a1_t13_t38_20261221_154342
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 
 import run_benchmarks as rb  # noqa: E402
+import summarize_a1 as a1  # noqa: E402
 
 Row = Dict[str, str]
 
@@ -106,9 +108,8 @@ def select(summary: Sequence[Row], exp_id: str, **filters: str) -> List[Row]:
     return rows
 
 
-def series(rows: Sequence[Row], x_col: str) -> Dict[str, List[Row]]:
+def series(rows: Sequence[Row], x_col: str, order=tuple(VARIANT_COLORS)) -> Dict[str, List[Row]]:
     """Group rows by variant, sorted by x. Each variant may have one row per x."""
-    order = list(VARIANT_COLORS)
     out: Dict[str, List[Row]] = {}
     for variant in sorted({r["variant"] for r in rows}, key=order.index):
         group = sorted((r for r in rows if r["variant"] == variant), key=lambda r: int(r[x_col]))
@@ -617,14 +618,294 @@ def write_tables(summary: Sequence[Row], raw: Sequence[Row], out_path: Path) -> 
         ))
 
 
+A1_STYLES = {
+    variant: dict(color=color, marker=marker, label=label, linewidth=1.8, markersize=5)
+    for variant, color, marker, label in (
+        ("seq", VARIANT_COLORS["seq"], "o", "Sequential"),
+        ("seq_simd", VARIANT_COLORS["seq_simd"], "s", "Sequential SIMD"),
+        ("omp_false_sharing", "#a63166", "^", "False Sharing"),
+        ("omp_padded", "#00815f", "D", "Padded"),
+        ("omp_reduction", "#5142af", "P", "OpenMP Reduction"),
+        ("mpi", "#895516", "X", "MPI"),
+    )
+}
+A1_COMPUTE = "t_compute_median_ms"
+A1_SPEEDUP = "speedup_vs_seq_median"
+A1_EFFICIENCY = "efficiency_pct"
+
+
+def _a1_size(n):
+    return f"{int(n) / 1_000_000:g}M"
+
+
+def _a1_note(fig, text, ax=None, ncols=3):
+    handles, labels = ax.get_legend_handles_labels() if ax is not None else ([], [])
+    fig.legend(handles, labels, title=text, title_fontsize=10, fontsize=10,
+               loc="outside lower center", ncols=ncols, frameon=False, alignment="left")
+
+
+def _a1_worker_axis(ax, text="Số luồng p"):
+    ax.set_xlabel(text)
+    ax.set_xticks(a1.WORKERS)
+
+
+def _a1_reference(ax, p, y, variant):
+    style = A1_STYLES[variant]
+    ax.plot([p[0], p[-1]], [y, y], linestyle="--", markevery=[0],
+            **{**style, "label": f"{style['label']} (1 luồng)"})
+
+
+def _a1_series(ax, rows, metric, *, iqr=False, label_workers=False):
+    for variant, group in series(rows, "threads", a1.VARIANTS).items():
+        x = _num(group, "threads")
+        y = _num(group, metric)
+        style = dict(A1_STYLES[variant])
+        if label_workers:
+            style["label"] += " (tiến trình)" if variant == "mpi" else " (luồng)"
+        if iqr:
+            prefix = metric.removesuffix("_median_ms")
+            low, high = (_num(group, f"{prefix}_{q}_ms") for q in ("q1", "q3"))
+            ax.errorbar(x, y, yerr=[[m - q for m, q in zip(y, low)],
+                                   [q - m for m, q in zip(y, high)]],
+                        capsize=3, **style)
+        else:
+            ax.plot(x, y, **style)
+
+
+def _a1_scaling(rows, metric, title, ylabel, note):
+    fig, axes = _figure(3, title, rows)
+    for exp, ax in zip(a1.SWEEP, axes):
+        subset = select(rows, exp)
+        ax.set_title(f"{exp} · N = {_a1_size(subset[0]['n'])}")
+        _a1_worker_axis(ax)
+        _a1_series(ax, [r for r in subset if r["variant"] in a1.OMP], metric)
+        if metric != A1_EFFICIENCY:
+            for variant in ("seq", "seq_simd"):
+                value = float(_only(select(subset, exp, variant=variant), variant)[metric])
+                _a1_reference(ax, a1.WORKERS, value, variant)
+        ax.set_ylim(bottom=0)
+    axes[0].set_ylabel(ylabel)
+    ymax = max(ax.get_ylim()[1] for ax in axes)
+    for ax in axes:
+        ax.set_ylim(0, ymax)
+    _a1_note(fig, note, axes[0])
+    return fig
+
+
+def _a1_by_size(rows):
+    fig, ax = plt.subplots(figsize=(10.6, 5.8), layout="constrained")
+    fig.suptitle("Ảnh hưởng của kích thước dữ liệu đến thời gian tính toán")
+    fastest = a1.fastest(rows)
+    sizes = sorted({int(row["n"]) for row in fastest})
+    for index, variant in enumerate(a1.VARIANTS[:-1]):
+        group = [r for r in fastest if r["variant"] == variant]
+        x = [i + (index - 2) * 0.14 for i in range(len(sizes))]
+        y = [r[A1_COMPUTE] for r in group]
+        line, = ax.plot(x, y, linestyle="none", **A1_STYLES[variant])
+        for x_val, y_val, row in zip(x, y, group):
+            ax.annotate(f"p={row['threads']}", (x_val, y_val), xytext=(0, 7),
+                        textcoords="offset points", ha="center", fontsize=9, color=line.get_color())
+    ax.set_xticks(range(len(sizes)), [_a1_size(n) for n in sizes])
+    ax.set_xlim(-0.45, len(sizes) - 0.55)
+    ax.set_yscale("log")
+    ax.set_xlabel("Số phần tử mỗi vector N")
+    ax.set_ylabel("Median thời gian tính toán (ms, thang log)")
+    _a1_note(fig, "Mỗi điểm dùng cấu hình có median thấp nhất của biến thể tại N tương ứng.", ax)
+    return fig
+
+
+def _a1_padding(rows):
+    fig, axes = plt.subplots(2, 2, figsize=(12.2, 8.4), layout="constrained")
+    fig.suptitle("False Sharing và Padding ở hai kích thước dữ liệu")
+    variants = a1.OMP[:2]
+    paired = a1.pairs(rows, ("E01", "E04"), *variants, [A1_COMPUTE])
+    for col, exp in enumerate(("E01", "E04")):
+        subset = [r for r in select(rows, exp) if r["variant"] in variants]
+        ax, ratio_ax = axes[:, col]
+        ax.set_title(f"{exp} · N = {_a1_size(subset[0]['n'])} · reps = {subset[0]['reps']}")
+        _a1_series(ax, subset, A1_COMPUTE, iqr=True)
+        ratio = [r["ratio"] for r in paired if r["exp_id"] == exp]
+        ratio_ax.plot(a1.WORKERS, ratio, "-o", color="#333333", markersize=5)
+        ratio_ax.axhline(1, color=REFERENCE_COLOR, linestyle="--")
+        for panel in (ax, ratio_ax):
+            _a1_worker_axis(panel)
+        ax.set_ylabel("Thời gian tính toán (ms)")
+        ratio_ax.set_ylabel("False Sharing / Padded (×)")
+    low = min(ax.get_ylim()[0] for ax in axes[1])
+    high = max(ax.get_ylim()[1] for ax in axes[1])
+    for ax in axes[1]:
+        ax.set_ylim(low, high)
+    _a1_note(fig, "Trên: median và Q1–Q3, mỗi ô có thang ms riêng. Dưới: tỷ số median, trên 1 có lợi cho Padding.",
+             axes[0, 0])
+    return fig
+
+
+def _a1_mpi(rows, costs=False):
+    runs = select(rows, "E17")
+    subset = [r for r in runs if r["variant"] in ("omp_reduction", "mpi")]
+    fields = ("peak_rss_max_mib", "t_comm_median_ms") if costs else (A1_COMPUTE, A1_SPEEDUP, A1_EFFICIENCY)
+    labels = (("Peak RSS lớn nhất (MiB)", "Thời gian MPI_Reduce (ms)") if costs else
+              ("Median thời gian tính toán (ms)", "Speedup so với Sequential (×)", "Efficiency (%)"))
+    title = "E17 · Bộ nhớ và thời gian giao tiếp MPI" if costs else "E17 · So sánh OpenMP Reduction và MPI"
+    fig, axes = _figure(len(fields), f"{title} · N = {_a1_size(runs[0]['n'])}", rows)
+    for ax, metric, label in zip(axes, fields, labels):
+        comm = metric == "t_comm_median_ms"
+        _a1_series(ax, [r for r in subset if r["variant"] == "mpi"] if comm else subset,
+                   metric, iqr=comm, label_workers=True)
+        if metric in (A1_COMPUTE, A1_SPEEDUP):
+            _a1_reference(ax, a1.WORKERS, float(_only(select(runs, "E17", variant="seq"), "E17 seq")[metric]), "seq")
+        ax.set_ylabel(label)
+        _a1_worker_axis(ax, "Số tiến trình MPI p" if comm else "p (luồng OpenMP hoặc tiến trình MPI)")
+        ax.set_ylim(bottom=0)
+    note = ("RSS MPI là tổng Peak RSS các rank mỗi lượt. MPI_Reduce: median và Q1–Q3, gồm thời gian chờ tại rank 0.\n"
+            "t_comm_ms đã nằm trong t_compute_ms.") if costs else (
+            "Baseline là median Sequential của E17. Speedup và efficiency dùng cùng phạm vi t_compute_ms.")
+    _a1_note(fig, note, axes[0])
+    return fig
+
+
+def plot_a1(rows, out_dir):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for number, make_figure in enumerate((
+        lambda: _a1_scaling(rows, A1_SPEEDUP, "Speedup theo số luồng",
+                            "Speedup so với Sequential (×)", "Đường đứt biểu diễn mốc đo tại p = 1."),
+        lambda: _a1_scaling(rows, A1_EFFICIENCY, "Hiệu suất OpenMP theo số luồng",
+                            "Efficiency (%)", "Efficiency = speedup / p × 100%, baseline Sequential tại cùng N."),
+        lambda: _a1_scaling(rows, "bandwidth_median_gbps", "Băng thông hiệu dụng theo số luồng",
+                            "Băng thông hiệu dụng (GB/s)",
+                            "Băng thông hiệu dụng = 2 × N × 8 byte / thời gian tính toán. Đường đứt: mốc p = 1."),
+        lambda: _a1_by_size(rows),
+        lambda: _a1_padding(rows),
+        lambda: _a1_mpi(rows),
+        lambda: _a1_mpi(rows, costs=True),
+    ), start=1):
+        fig = make_figure()
+        for suffix in ("pdf", "png"):
+            path = out_dir / f"A1_{number:02}.{suffix}"
+            with plt.rc_context({"pdf.fonttype": 42, "savefig.facecolor": "white"}):
+                fig.savefig(path, dpi=300)
+            written.append(path)
+        plt.close(fig)
+    return written
+
+
+A1_TEX_ID = (("TN", "exp_id"), ("Biến thể", "variant"), ("N", "n"), ("p", "threads"))
+A1_TEX_PAIR = (("TN", "exp_id"), ("N", "n"), ("p", "threads"))
+
+
+def _tex_cell(value):
+    if isinstance(value, float):
+        return f"{value:.5g}"
+    escapes = {"&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
+               "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}",
+               "^": r"\textasciicircum{}", "\\": r"\textbackslash{}"}
+    return "".join(escapes.get(char, char) for char in str(value)) or "--"
+
+
+def _longtable(caption, rows, columns):
+    header = " & ".join(_tex_cell(label) for label, _ in columns) + r" \\ \hline"
+    body = [" & ".join(_tex_cell(r[field]) for _, field in columns) + r" \\" for r in rows]
+    return "\n".join([
+        r"\begin{longtable}{" + "l" * len(columns) + "}",
+        r"\caption{" + _tex_cell(caption) + r"}\\",
+        r"\hline", header, r"\endfirsthead",
+        r"\hline", header, r"\endhead",
+        r"\hline", r"\endlastfoot", *body, r"\end{longtable}",
+    ])
+
+
+def write_a1_tables(rows, out_dir):
+    """Write wide CSVs and report-width longtable fragments."""
+    mid = (("Tính (ms)", A1_COMPUTE), ("Speedup (×)", A1_SPEEDUP), ("Eff. (%)", A1_EFFICIENCY))
+    resources = (("Cost (p·ms)", "cost_median"), ("BW (GB/s)", "bandwidth_median_gbps"),
+                 ("RSS (MiB)", "peak_rss_max_mib"))
+    phases = (("Khởi tạo", "t_init_median_ms"), ("Tính toán", A1_COMPUTE),
+              ("Tổng", "t_total_median_ms"), ("MPI Reduce", "t_comm_median_ms"))
+    fs, pad, red = a1.OMP
+    paired_stats = tuple(f"t_compute_{stat}_ms" for stat in ("median", "q1", "q3"))
+    mpi_fields = (A1_COMPUTE, A1_SPEEDUP, A1_EFFICIENCY,
+                  "t_init_median_ms", "t_total_median_ms", "peak_rss_max_mib")
+    padding = a1.pairs(rows, ("E01", "E04"), fs, pad, paired_stats)
+    mpi = a1.pairs(rows, ("E17",), red, "mpi", mpi_fields)
+    mpi_by_p = {int(r["threads"]): r for r in rows if r["variant"] == "mpi"}
+    for pair in mpi:
+        pair["mpi_t_comm_median_ms"] = mpi_by_p[pair["threads"]]["t_comm_median_ms"]
+    dispersion = [
+        {**{f: r[f] for f in a1.IDENTITY}, "phase": phase, "num_runs": r["num_runs"],
+         **{f"{stat}_ms": r[f"t_{phase}_{stat}_ms"] for stat in a1.STATS}}
+        for r in rows for phase in a1.PHASES if r[f"t_{phase}_median_ms"] != ""
+    ]
+    table_specs = {
+        "a1_summary": (rows, [
+            ("A1 – Median các pha đo (ms)", A1_TEX_ID + phases),
+            ("A1 – Hiệu năng theo median thời gian tính toán", A1_TEX_ID + mid + resources[:1]),
+            ("A1 – Băng thông và bộ nhớ", A1_TEX_ID + resources[1:]),
+        ]),
+        "a1_fastest": (a1.fastest(rows), [
+            ("E01–E03 – Cấu hình nhanh nhất theo N và biến thể", A1_TEX_ID + mid),
+        ]),
+        "a1_false_sharing_padding": (padding, [
+            ("E01 và E04 – False Sharing và Padding (median, Q1, Q3; ms)", A1_TEX_PAIR +
+             tuple((f"{label} {stat}", f"{variant}_t_compute_{stat}_ms")
+                   for variant, label in ((fs, "FS"), (pad, "Pad")) for stat in ("median", "q1", "q3")) +
+             (("FS/Pad (×)", "ratio"),)),
+        ]),
+        "a1_mpi_openmp": (mpi, [
+            ("E17 – Hiệu năng OpenMP Reduction và MPI tại cùng p", A1_TEX_PAIR +
+             tuple((f"{label} {metric_label}", f"{variant}_{metric}")
+                   for variant, label in ((red, "OMP"), ("mpi", "MPI")) for metric_label, metric in mid)),
+            ("E17 – Tổng thời gian, giao tiếp và bộ nhớ", A1_TEX_PAIR + (
+                ("OMP tổng (ms)", f"{red}_t_total_median_ms"), ("MPI tổng (ms)", "mpi_t_total_median_ms"),
+                ("Reduce (ms)", "mpi_t_comm_median_ms"), ("OMP RSS (MiB)", f"{red}_peak_rss_max_mib"),
+                ("MPI RSS (MiB)", "mpi_peak_rss_max_mib"), ("OMP/MPI (×)", "ratio"),
+            )),
+        ]),
+        "a1_dispersion": (dispersion, [
+            ("A1 – Độ phân tán các pha đo (ms, độ lệch chuẩn mẫu)", A1_TEX_ID + (("Pha", "phase"),) +
+             tuple((label, f"{stat}_ms") for label, stat in
+                   (("Median", "median"), ("Min", "min"), ("Q1", "q1"), ("Q3", "q3"),
+                    ("Max", "max"), ("IQR", "iqr"), ("SD", "std")))),
+        ]),
+    }
+    written = []
+    for name, (table, sections) in table_specs.items():
+        csv_path = out_dir / f"{name}.csv"
+        tex_path = out_dir / f"{name}.tex"
+        rb.write_csv_rows(csv_path, list(table[0]), table)
+        tex_path.write_text(
+            "% UTF-8; requires longtable. Include with \\input in the report.\n"
+            "\\begingroup\\small\\setlength{\\tabcolsep}{3pt}\n"
+            + "\n\n".join(_longtable(title, table, cols) for title, cols in sections)
+            + "\n\\endgroup\n", encoding="utf-8",
+        )
+        written.extend((csv_path, tex_path))
+    return written
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Plot A2 results (E05-E16, E18) from the measured CSV files.")
+    parser = argparse.ArgumentParser(description="Plot the official A1 or A2 (E05-E16, E18) results from CSV files.")
+    parser.add_argument("--a1-dir", type=Path, help="Official A1 directory containing raw, summary and quality.json")
+    parser.add_argument("--a1-output", type=Path, help="A1 output root (default: results/a1_t14)")
     parser.add_argument("--summary", type=Path, default=ROOT / "results/summary/a2_summary.csv")
     parser.add_argument("--raw", type=Path, default=ROOT / "results/raw/a2_kmeans_runs.csv")
     parser.add_argument("--sse-dir", type=Path, default=ROOT / "results/raw/sse")
     parser.add_argument("--out-dir", type=Path, default=ROOT / "results/figures")
     parser.add_argument("--tables", type=Path, default=ROOT / "results/summary/a2_tables.md")
     args = parser.parse_args(argv)
+
+    if args.a1_dir is not None:
+        output = args.a1_output or ROOT / "results/a1_t14"
+        metadata, quality = a1.read_metadata(args.a1_dir)
+        raw = load_rows(args.a1_dir / "raw/a1_dot_runs.csv")
+        rows = a1.summarize(raw, metadata, quality)
+        a1.check_reference(rows, load_rows(args.a1_dir / "summary/a1_summary.csv"))
+        for path in plot_a1(rows, output / "figures") + write_a1_tables(rows, output / "tables"):
+            print(f"wrote {path}")
+        print(f"Validated {len(rows)} configurations, {quality['measured']} measurements, {quality['warmups']} warmups.")
+        return 0
+    if args.a1_output is not None:
+        parser.error("--a1-output requires --a1-dir")
 
     summary = load_rows(args.summary)
     raw = load_rows(args.raw)

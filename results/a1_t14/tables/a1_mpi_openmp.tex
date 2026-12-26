@@ -1,0 +1,42 @@
+% UTF-8; requires longtable. Include with \input in the report.
+\begingroup\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{lllllllll}
+\caption{E17 – Hiệu năng OpenMP Reduction và MPI tại cùng p}\\
+\hline
+TN & N & p & OMP Tính (ms) & OMP Speedup (×) & OMP Eff. (\%) & MPI Tính (ms) & MPI Speedup (×) & MPI Eff. (\%) \\ \hline
+\endfirsthead
+\hline
+TN & N & p & OMP Tính (ms) & OMP Speedup (×) & OMP Eff. (\%) & MPI Tính (ms) & MPI Speedup (×) & MPI Eff. (\%) \\ \hline
+\endhead
+\hline
+\endlastfoot
+E17 & 10000000 & 1 & 10.614 & 0.68109 & 68.109 & 8.3063 & 0.87032 & 87.032 \\
+E17 & 10000000 & 2 & 5.9235 & 1.2204 & 61.021 & 5.6297 & 1.2841 & 64.205 \\
+E17 & 10000000 & 4 & 5.1202 & 1.4119 & 35.297 & 5.3233 & 1.358 & 33.95 \\
+E17 & 10000000 & 6 & 5.1642 & 1.3998 & 23.331 & 5.1144 & 1.4135 & 23.558 \\
+E17 & 10000000 & 8 & 6.0546 & 1.194 & 14.925 & 4.7677 & 1.5163 & 18.953 \\
+E17 & 10000000 & 10 & 6.0142 & 1.202 & 12.02 & 5.0231 & 1.4392 & 14.392 \\
+E17 & 10000000 & 12 & 5.5095 & 1.3121 & 10.934 & 5.3077 & 1.362 & 11.35 \\
+E17 & 10000000 & 16 & 6.2388 & 1.1587 & 7.2421 & 5.9401 & 1.217 & 7.6062 \\
+\end{longtable}
+
+\begin{longtable}{lllllllll}
+\caption{E17 – Tổng thời gian, giao tiếp và bộ nhớ}\\
+\hline
+TN & N & p & OMP tổng (ms) & MPI tổng (ms) & Reduce (ms) & OMP RSS (MiB) & MPI RSS (MiB) & OMP/MPI (×) \\ \hline
+\endfirsthead
+\hline
+TN & N & p & OMP tổng (ms) & MPI tổng (ms) & Reduce (ms) & OMP RSS (MiB) & MPI RSS (MiB) & OMP/MPI (×) \\ \hline
+\endhead
+\hline
+\endlastfoot
+E17 & 10000000 & 1 & 35.863 & 34.658 & 0.0162 & 157.6015625 & 160.73828125 & 1.2778 \\
+E17 & 10000000 & 2 & 23.342 & 21.399 & 0.0876 & 157.7109375 & 169.03515625 & 1.0522 \\
+E17 & 10000000 & 4 & 19.099 & 17.656 & 0.2621 & 157.75390625 & 185.5703125 & 0.96185 \\
+E17 & 10000000 & 6 & 17.332 & 17.601 & 0.2956 & 157.7890625 & 202.14453125 & 1.0097 \\
+E17 & 10000000 & 8 & 17.894 & 16.573 & 1.369 & 157.8359375 & 218.65625 & 1.2699 \\
+E17 & 10000000 & 10 & 18.033 & 16.648 & 0.4731 & 157.875 & 235.40234375 & 1.1973 \\
+E17 & 10000000 & 12 & 18.175 & 23.091 & 0.5454 & 157.9140625 & 251.890625 & 1.038 \\
+E17 & 10000000 & 16 & 21.041 & 12.197 & 2.9383 & 158.015625 & 285.12109375 & 1.0503 \\
+\end{longtable}
+\endgroup
