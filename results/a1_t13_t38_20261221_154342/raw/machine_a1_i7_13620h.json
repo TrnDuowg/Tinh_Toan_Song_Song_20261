@@ -1,0 +1,97 @@
+{
+  "machine_id": "a1_i7_13620h",
+  "os": "Windows-11-10.0.26100-SP0",
+  "cpu_model": "13th Gen Intel(R) Core(TM) i7-13620H",
+  "physical_cores": 10,
+  "logical_threads": 16,
+  "ram_gb": 15.64,
+  "compiler": "g++ (Rev7, Built by MSYS2 project) 16.2.0",
+  "openmp_macro": "202111",
+  "flags_by_target": {
+    "seq": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -fno-tree-vectorize -DTARGET_SEQ",
+    "seq_simd": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp-simd -D_OPENMP_SIMD -DTARGET_SEQ_SIMD",
+    "omp": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp -DTARGET_OMP",
+    "mpi": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -DTARGET_MPI",
+    "debug": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O0 -g -D_GLIBCXX_DEBUG -fopenmp -DTARGET_DEBUG",
+    "asan": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fopenmp -DTARGET_ASAN"
+  },
+  "python_version": "3.13.15",
+  "git_commit": "1e64773bf4ba83bfe7ae39cb0894b62a7f7f1aa0",
+  "captured_at_utc": "2026-12-21T08:43:43Z",
+  "git_branch": "quynhanh",
+  "git_status": "?? TTSS_20261_KMeans_Slide/\n?? results/a1_t13_t38_20261221_154342/\n?? results/a1_t13_t38_dry_20261221_154326/\n?? scripts/run_a1_official.py",
+  "memory_before": {
+    "total": 16788987904,
+    "available": 6387605504,
+    "percent": 62.0,
+    "used": 10401382400,
+    "free": 6387605504
+  },
+  "disk_before": {
+    "total": 962410647552,
+    "used": 271445590016,
+    "free": 690965057536
+  },
+  "swap_before": {
+    "total": 20401094656,
+    "used": 255111168,
+    "free": 20145983488,
+    "percent": 1.3,
+    "sin": 0,
+    "sout": 0
+  },
+  "power_ac": true,
+  "power_scheme": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+  "mpiexec": "C:\\Program Files\\Microsoft MPI\\Bin\\mpiexec.EXE",
+  "mpi_runtime_version": "10.1.12498.52",
+  "mpi_affinity": "MS-MPI defaults; no explicit -affinity",
+  "binary_sha256": {
+    "bin\\mpi\\dot_mpi_cli.exe": "27d8452321d32c215177636a7357b0b9e00163683491ea80ad9ed1bc74a28c5e",
+    "bin\\omp\\dot_cli.exe": "50675b8fa82b42075110377497d2dd6512f247dfe08f4c0a3284ea24613c0e28",
+    "bin\\seq\\dot_cli.exe": "9739730ffd94a6f57429f8b0318d879f902ff7657c7720dcb04a6805c3d8b756",
+    "bin\\seq_simd\\dot_cli.exe": "81e0260f0c0f237b7b103968d6a5f63d0bd3701ab06e11f56626a04ccf00d0e4"
+  },
+  "omp_env_mode": "inherit",
+  "omp_proc_bind": "false",
+  "omp_places": null,
+  "gomp_cpu_affinity": null,
+  "n_large": 100000000,
+  "n_large_reason": "Available RAM 6387605504 bytes; 100M requires 1.6 GB for vectors and 3.2 GB headroom threshold",
+  "openmp_probe": {
+    "teams": [
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        4,
+        4
+      ],
+      [
+        6,
+        6
+      ],
+      [
+        8,
+        8
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        12,
+        12
+      ],
+      [
+        16,
+        16
+      ]
+    ],
+    "runtime_display": "\nOPENMP DISPLAY ENVIRONMENT BEGIN\n  _OPENMP = '202111'\n  [host] OMP_DYNAMIC = 'FALSE'\n  [host] OMP_NESTED = 'FALSE'\n  [host] OMP_NUM_THREADS = '1'\n  [host] OMP_SCHEDULE = 'DYNAMIC'\n  [host] OMP_PROC_BIND = 'FALSE'\n  [host] OMP_PLACES = ''\n  [host] OMP_STACKSIZE = '0'\n  [host] OMP_WAIT_POLICY = 'PASSIVE'\n  [host] OMP_THREAD_LIMIT = '4294967295'\n  [host] OMP_MAX_ACTIVE_LEVELS = '1'\n  [host] OMP_NUM_TEAMS = '0'\n  [host] OMP_TEAMS_THREAD_LIMIT = '0'\n  [all] OMP_CANCELLATION = 'FALSE'\n  [all] OMP_DEFAULT_DEVICE = '0'\n  [all] OMP_MAX_TASK_PRIORITY = '0'\n  [all] OMP_DISPLAY_AFFINITY = 'FALSE'\n  [host] OMP_AFFINITY_FORMAT = 'level %L thread %i affinity %A'\n  [host] OMP_ALLOCATOR = 'omp_default_mem_alloc'\n  [all] OMP_TARGET_OFFLOAD = 'DEFAULT'\nOPENMP DISPLAY ENVIRONMENT END\n"
+  }
+}

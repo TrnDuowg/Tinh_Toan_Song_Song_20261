@@ -1,6 +1,7 @@
 // dot_cli: chạy một biến thể Bài A1 (docs/interface_contract.md, mục 5.1 và 6.1).
 
 #include "common/cli.hpp"
+#include "dot/dot_cli_output.hpp"
 #include "dot/dot_types.hpp"
 #include "dot/dot_variants.hpp"
 
@@ -8,7 +9,6 @@
 #include <exception>
 #include <iomanip>
 #include <iostream>
-#include <sstream>
 #include <string>
 
 namespace {
@@ -48,30 +48,6 @@ DotResult run(const DotConfig& cfg) {
     throw std::invalid_argument("Variant 'mpi' is only available in dot_mpi_cli");
 }
 
-void print_json(std::ostream& os, const DotConfig& cfg, const std::string& schedule,
-                const DotResult& r) {
-    os << std::fixed << std::setprecision(6);
-    os << "{\n"
-       << "  \"problem\": \"A1-Dot\",\n"
-       << "  \"variant\": \"" << variant_name(cfg.variant) << "\",\n"
-       << "  \"n\": " << cfg.n << ",\n"
-       << "  \"threads\": " << cfg.threads << ",\n"
-       << "  \"schedule\": \"" << schedule << "\",\n"
-       << "  \"chunk\": " << cfg.chunk << ",\n"
-       << "  \"reps\": " << cfg.reps << ",\n"
-       << "  \"t_io_ms\": " << r.t_io_ms << ",\n"
-       << "  \"t_init_ms\": " << r.t_init_ms << ",\n"
-       << "  \"t_compute_ms\": " << r.t_compute_ms << ",\n"
-       << "  \"t_total_ms\": " << r.t_total_ms << ",\n"
-       << "  \"bandwidth_gbps\": " << r.bandwidth_gbps << ",\n";
-    os << std::defaultfloat << std::setprecision(17);
-    os << "  \"value\": " << r.value << ",\n"
-       << "  \"ref_value\": " << r.ref_value << ",\n"
-       << "  \"rel_error\": " << r.rel_error << ",\n"
-       << "  \"peak_rss_bytes\": " << r.peak_rss_bytes << "\n"
-       << "}\n";
-}
-
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -89,7 +65,7 @@ int main(int argc, char* argv[]) {
         const DotResult r = run(cfg);
 
         if (opts.json) {
-            print_json(std::cout, cfg, opts.schedule_str, r);
+            dot::print_json(std::cout, cfg, variant_name(cfg.variant), opts.schedule_str, r);
         } else {
             std::cout << "variant=" << variant_name(cfg.variant) << " n=" << cfg.n
                       << " threads=" << cfg.threads << std::setprecision(17)

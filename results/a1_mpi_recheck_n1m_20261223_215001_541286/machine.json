@@ -1,0 +1,91 @@
+{
+  "os": "Windows-11-10.0.26100-SP0",
+  "cpu_model": "13th Gen Intel(R) Core(TM) i7-13620H",
+  "physical_cores": 10,
+  "logical_threads": 16,
+  "compiler": "g++ (Rev7, Built by MSYS2 project) 16.2.0",
+  "openmp_macro": "202111",
+  "python_version": "3.13.15",
+  "compiler_path": "C:\\msys64\\ucrt64\\bin\\g++.EXE",
+  "flags_by_target": {
+    "seq": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -fno-tree-vectorize -DTARGET_SEQ",
+    "seq_simd": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp-simd -D_OPENMP_SIMD -DTARGET_SEQ_SIMD",
+    "omp": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp -DTARGET_OMP",
+    "mpi": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -DTARGET_MPI",
+    "debug": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O0 -g -D_GLIBCXX_DEBUG -fopenmp -DTARGET_DEBUG",
+    "asan": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fopenmp -DTARGET_ASAN"
+  },
+  "mpiexec": "C:\\Program Files\\Microsoft MPI\\Bin\\mpiexec.EXE",
+  "mpi_runtime_version": "10.1.12498.52",
+  "power_scheme": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+  "binary_sha256": {
+    "bin\\seq\\dot_cli.exe": "0d1ba336cf99784c5f46278b7d6afb05e5bfbbf8da09172a3629308abfab0553",
+    "bin\\omp\\dot_cli.exe": "0c04b865fec0be974ee9f143d38363389de55072925fed64f0b0cfddf05fd07c",
+    "bin\\mpi\\dot_mpi_cli.exe": "74fa7325b8a9f831fa5f620970b1ca65c515d799299b65187fc0ef3d1ce0ccd6"
+  },
+  "machine_id": "a1_i7_13620h",
+  "git_head": "a674ca52eebd809784d5c7c59723759d570c88fa",
+  "original_git_commit": "d22334a-dirty",
+  "git_status_before": "?? TTSS_20261_KMeans_Slide/\n?? results/a1_t13_t38_dry_20261221_154326/\n?? scripts/run_a1_mpi_recheck.py",
+  "runtime_env": {
+    "MSMPI_BENCHMARKS": "C:\\Program Files\\Microsoft MPI\\Benchmarks\\",
+    "MSMPI_BIN": "C:\\Program Files\\Microsoft MPI\\Bin\\",
+    "OMP_PROC_BIND": "false",
+    "TTSS_A1_FULL_PRECISION_JSON": "1"
+  },
+  "power_ac": true,
+  "memory_before": {
+    "total": 16788987904,
+    "available": 7084564480,
+    "percent": 57.8,
+    "used": 9704423424,
+    "free": 7084564480
+  },
+  "generator": "Deterministic dot::gen_a(i) and dot::gen_b(i) in src/dot/dot_common.hpp",
+  "timing": {
+    "compute": "Mean over reps; MPI includes MPI_Reduce",
+    "total": "One initialization + mean compute; verification and process startup excluded",
+    "comm": "Mean wall time inside MPI_Reduce on rank 0, including wait",
+    "wall": "Entire subprocess invocation including startup, verification and teardown",
+    "peak_rss": "MPI sums rank-local peaks (possibly at different instants); other variants use one process"
+  },
+  "binaries_reused": true,
+  "openmp_probe": {
+    "teams": [
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        4,
+        4
+      ],
+      [
+        6,
+        6
+      ],
+      [
+        8,
+        8
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        12,
+        12
+      ],
+      [
+        16,
+        16
+      ]
+    ],
+    "runtime_display": "\nOPENMP DISPLAY ENVIRONMENT BEGIN\n  _OPENMP = '202111'\n  [host] OMP_DYNAMIC = 'FALSE'\n  [host] OMP_NESTED = 'FALSE'\n  [host] OMP_NUM_THREADS = '1'\n  [host] OMP_SCHEDULE = 'DYNAMIC'\n  [host] OMP_PROC_BIND = 'FALSE'\n  [host] OMP_PLACES = ''\n  [host] OMP_STACKSIZE = '0'\n  [host] OMP_WAIT_POLICY = 'PASSIVE'\n  [host] OMP_THREAD_LIMIT = '4294967295'\n  [host] OMP_MAX_ACTIVE_LEVELS = '1'\n  [host] OMP_NUM_TEAMS = '0'\n  [host] OMP_TEAMS_THREAD_LIMIT = '0'\n  [all] OMP_CANCELLATION = 'FALSE'\n  [all] OMP_DEFAULT_DEVICE = '0'\n  [all] OMP_MAX_TASK_PRIORITY = '0'\n  [all] OMP_DISPLAY_AFFINITY = 'FALSE'\n  [host] OMP_AFFINITY_FORMAT = 'level %L thread %i affinity %A'\n  [host] OMP_ALLOCATOR = 'omp_default_mem_alloc'\n  [all] OMP_TARGET_OFFLOAD = 'DEFAULT'\nOPENMP DISPLAY ENVIRONMENT END\n"
+  },
+  "order_seed": 20261223
+}

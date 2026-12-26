@@ -31,11 +31,18 @@ DotResult run_dot_seq(const DotConfig& cfg) {
     {
         timer::ScopedTimer t(elapsed_ms);
         for (std::uint32_t rep = 0U; rep < cfg.reps; ++rep) {
-            asm volatile("" ::: "memory"); // không cho trình biên dịch gộp các lượt lặp
-            sum = 0.0;
-            for (std::uint64_t i = 0ULL; i < n; ++i) {
-                sum += pa[i] * pb[i];
+            dot::BlockTotal total;
+            for (std::uint64_t first = 0; first < n;) {
+                const std::uint64_t end = first + std::min(n - first, dot::kBlockSize);
+                double block = 0.0;
+                for (std::uint64_t i = first; i < end; ++i) {
+                    block += pa[i] * pb[i];
+                }
+                total.add(block);
+                first = end;
             }
+            sum = total.value();
+            asm volatile("" : : "g"(sum) : "memory"); // Tiêu thụ tổng của mỗi rep.
         }
     }
     r.value = sum;

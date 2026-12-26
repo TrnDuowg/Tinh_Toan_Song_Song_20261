@@ -49,6 +49,26 @@ Dự án thực hiện theo yêu cầu học phần **Tính toán song song (k�
 ## Hướng dẫn tái lập
 *(Sẽ được cập nhật đầy đủ các lệnh `mingw32-make`, tải/tiền xử lý dữ liệu, chạy kiểm thử và tái tạo biểu đồ trong quá trình phát triển từ GĐ 1–GĐ 5.)*
 
+### Affinity cho A1 trên Windows UCRT64
+
+Khi cấu hình A1 yêu cầu `OMP_PROC_BIND=close` và `OMP_PLACES=cores`, harness
+kiểm tra cấu hình có hiệu lực và mask CPU bằng một tiến trình thử `N=1` trước
+khi thu lượt đo. `libgomp` UCRT64 trên máy A1 hiện báo
+`Affinity not supported on this configuration`, nên preflight dừng lượt chạy.
+
+Nếu nhóm duyệt đo không ghim trên máy này, cấu hình shell UCRT64 như sau rồi
+truyền `--omp-env inherit` cho harness:
+
+```bash
+unset OMP_PLACES GOMP_CPU_AFFINITY
+export OMP_PROC_BIND=false
+```
+
+CSV sẽ ghi `omp_proc_bind=false` và `omp_places=unset`. Dùng thư mục kết quả
+riêng cho loạt này và mô tả lịch chạy do Windows quyết định. Nếu bắt buộc dùng
+`close/cores`, cần một runtime hỗ trợ affinity, ưu tiên Linux native trên cùng
+máy A1 nếu khả thi, rồi kiểm tra mask trước khi đo.
+
 ### Vẽ lại biểu đồ và bảng A2
 Từ số liệu đã đo trong `results/`, không cần chạy lại benchmark:
 

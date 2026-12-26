@@ -86,10 +86,14 @@ A1_EXPERIMENTS = ["E01", "E02", "E03", "E04"]
 MPI_EXPERIMENTS = ["E17", "E18"]
 ALL_EXP_IDS = ["smoke_n100k", *A1_EXPERIMENTS, *A2_EXPERIMENTS, "E16", *MPI_EXPERIMENTS]
 
+A1_REL_ERROR_LIMIT = 1e-11
+A1_FLOAT_FIELDS = (
+    "t_io_ms", "t_init_ms", "t_compute_ms", "t_total_ms", "bandwidth_gbps",
+    "value", "ref_value", "rel_error",
+)
 REQUIRED_A1_KEYS = {
     "problem", "variant", "n", "threads", "schedule", "chunk", "reps",
-    "t_io_ms", "t_init_ms", "t_compute_ms", "t_total_ms", "bandwidth_gbps",
-    "value", "ref_value", "rel_error", "peak_rss_bytes",
+    "peak_rss_bytes", *A1_FLOAT_FIELDS,
 }
 
 REQUIRED_A2_KEYS = {
@@ -468,6 +472,10 @@ def resolve_win_creationflags(win_high_priority: bool) -> int:
     return 0
 
 
+def _a1_accuracy_ok(rel_error: float) -> bool:
+    return 0.0 <= rel_error < A1_REL_ERROR_LIMIT
+
+
 def run_single_invocation(
     cmd: Sequence[str],
     env: Dict[str, str],
@@ -475,6 +483,7 @@ def run_single_invocation(
     timeout_sec: float,
     cwd: Path,
     creationflags: int = 0,
+    a1_probe_threads: int = 0,
 ) -> Tuple[str, Optional[Dict[str, object]], str]:
     try:
         run_kwargs: Dict[str, object] = {}
@@ -497,6 +506,21 @@ def run_single_invocation(
     if proc.returncode != 0:
         err_msg = (proc.stderr or proc.stdout or "").strip()
         return f"ERROR_{proc.returncode}", None, err_msg
+    if expected_problem == "A1-Dot":
+        stderr = proc.stderr or ""
+        warning = re.search(r"^libgomp:.*(?:affinity|OMP_PLACES|OMP_PROC_BIND).*", stderr, re.I | re.M)
+        if warning:
+            return "ERROR_AFFINITY", None, warning.group()
+        if a1_probe_threads:
+            effective = dict(re.findall(
+                r"^\s*(?:\[host\]\s+)?(OMP_PROC_BIND|OMP_PLACES)\s*=\s*'([^']*)'",
+                stderr, re.M,
+            ))
+            masks = dict(re.findall(r"^TTSS_A1_AFFINITY (\d+) (\S+)[ \t]*$", stderr, re.M))
+            if (effective.get("OMP_PROC_BIND", "").lower() != "close"
+                    or not effective.get("OMP_PLACES", "").startswith("{")
+                    or len(masks) != a1_probe_threads or len(set(masks.values())) != a1_probe_threads):
+                return "ERROR_AFFINITY", None, "libgomp did not report close binding with distinct core masks"
 
     try:
         def _reject_nonfinite(tok: str) -> None:
@@ -512,6 +536,18 @@ def run_single_invocation(
     missing_keys = req_keys - payload.keys()
     if missing_keys:
         return "ERROR_SCHEMA", None, f"Missing JSON keys: {sorted(missing_keys)}"
+    if expected_problem == "A1-Dot":
+        for field in A1_FLOAT_FIELDS:
+            value = payload[field]
+            if type(value) not in (float, int) or not -sys.float_info.max <= value <= sys.float_info.max:
+                return "ERROR_SCHEMA", None, f"Expected a finite number in {field}, got {value!r}"
+        for field in ("n", "threads", "chunk", "reps", "peak_rss_bytes"):
+            value = payload[field]
+            minimum = 1 if field in ("threads", "reps") else 0
+            if type(value) is not int or value < minimum:
+                return "ERROR_SCHEMA", None, f"Expected an integer >= {minimum} in {field}, got {value!r}"
+        if not _a1_accuracy_ok(payload["rel_error"]):
+            return "ERROR_ACCURACY", None, f"rel_error={payload['rel_error']!r} outside [0, {A1_REL_ERROR_LIMIT})"
     return "OK", payload, ""
 
 
@@ -825,6 +861,14 @@ def build_a1_summary(raw_rows: Sequence[Dict[str, str]]) -> List[Dict[str, str]]
     key_cols = ["exp_id", "machine_id", "variant", "n", "threads", "schedule", "chunk"]
     grouped: Dict[Tuple[str, ...], List[Dict[str, str]]] = {}
     for r in measured:
+        if r.get("status") == "OK":
+            # CSV đã có từ lượt chạy cũ cũng phải qua ngưỡng trước khi làm baseline.
+            try:
+                valid_accuracy = _a1_accuracy_ok(float(r.get("rel_error", "")))
+            except ValueError:
+                valid_accuracy = False
+            if not valid_accuracy:
+                r = {**r, "status": "ERROR_ACCURACY"}
         grouped.setdefault(tuple(r[c] for c in key_cols), []).append(r)
 
     summary_rows: List[Dict[str, str]] = []
@@ -1128,6 +1172,37 @@ def validate_prerequisites(repo_root: Path, cases: Sequence[BenchCase], env: Dic
         raise FileNotFoundError("; ".join(missing))
 
 
+def verify_a1_openmp_affinity(
+    repo_root: Path, cases: Sequence[BenchCase], env: Dict[str, str], args: argparse.Namespace,
+) -> None:
+    omp_case = max(
+        (c for c in cases if c.problem == "A1-Dot" and c.variant.startswith("omp_")),
+        key=lambda c: c.threads, default=None,
+    )
+    if omp_case is None:
+        return
+    child_env, bind, places = build_child_env(omp_case.variant, args.omp_env, env)
+    if (bind.lower(), places.lower()) != ("close", "cores"):
+        return
+
+    # Use the same executable and runtime in a separate process before collecting timings.
+    probe = dataclasses.replace(omp_case, n=1, threads=min(2, omp_case.threads), reps=1, verify=1)
+    child_env.update(
+        OMP_DISPLAY_ENV="TRUE", OMP_DISPLAY_AFFINITY="TRUE",
+        OMP_AFFINITY_FORMAT="TTSS_A1_AFFINITY %n %A",
+    )
+    status, _, diag = run_single_invocation(
+        build_cli_command(repo_root, probe, child_env), child_env, probe.problem,
+        args.timeout, repo_root, a1_probe_threads=probe.threads,
+    )
+    if status != "OK":
+        raise RuntimeError(
+            f"A1 OpenMP affinity preflight failed ({status}): {diag}. "
+            "For an approved unpinned run, set OMP_PROC_BIND=false, unset OMP_PLACES "
+            "and GOMP_CPU_AFFINITY, and pass --omp-env inherit."
+        )
+
+
 def select_p_opt_from_e05(e05_raw_rows: Sequence[Dict[str, str]], physical_cores: int) -> int:
     """Chooses p_opt (>1) from E05 omp_fused_padded_simd medians; prefers physical_cores within 3%."""
     summary = build_a2_summary(e05_raw_rows)
@@ -1236,6 +1311,18 @@ def _run_case_batch(
             status, payload, diag = run_single_invocation(
                 cmd, child_env, case.problem, args.timeout, repo_root, **invoke_kwargs,
             )
+            if case.problem == "A1-Dot" and status == "OK" and payload is not None:
+                expected = {
+                    "variant": "omp_false_sharing" if case.variant == "omp_fs" else case.variant,
+                    "n": case.n, "reps": case.reps, "threads": case.threads,
+                    "schedule": "mpi" if case.variant == "mpi" else case.schedule,
+                    "chunk": 0 if case.variant == "mpi" else case.chunk,
+                }
+                mismatches = [field for field, value in expected.items() if payload[field] != value]
+                if mismatches:
+                    status, payload, diag = "ERROR_SCHEMA", None, f"A1 case mismatch: {', '.join(mismatches)}"
+                elif case.verify != 1:
+                    status, payload, diag = "ERROR_ACCURACY", None, "A1 benchmark requires --verify 1"
             ts = utc_now_iso()
             if status != "OK":
                 if status == "TIMEOUT":
@@ -1370,6 +1457,7 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
             if args.generate_missing_synth:
                 maybe_generate_synthetic(repo_root, e05_cases + rest_preview, env)
             validate_prerequisites(repo_root, e05_cases + rest_preview, env)
+            verify_a1_openmp_affinity(repo_root, rest_preview, env, args)
             write_machine_metadata(meta_path, meta)
 
             errs_05, _ = _run_case_batch(
@@ -1393,6 +1481,7 @@ def execute_benchmarks(args: argparse.Namespace, repo_root: Path) -> int:
             if args.generate_missing_synth:
                 maybe_generate_synthetic(repo_root, phase2_cases, env)
             validate_prerequisites(repo_root, phase2_cases, env)
+            verify_a1_openmp_affinity(repo_root, phase2_cases, env, args)
             write_machine_metadata(meta_path, meta)
 
         if phase2_cases:

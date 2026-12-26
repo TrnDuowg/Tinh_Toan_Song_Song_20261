@@ -1,0 +1,23 @@
+{
+  "method": "Paired round bootstrap, percentile intervals for ratio of medians",
+  "bootstrap_draws": 20000,
+  "bootstrap_seed": 11002,
+  "s_seq": {
+    "rounds_over_2": 2,
+    "rounds_equal_2": 0,
+    "paired_median": 1.8136704730831974,
+    "ci95": [
+      1.5869348253440196,
+      1.876208304969367
+    ]
+  },
+  "s_self": {
+    "rounds_over_2": 7,
+    "rounds_equal_2": 0,
+    "paired_median": 1.828660640920296,
+    "ci95": [
+      1.6944321108249714,
+      2.0142524232496877
+    ]
+  }
+}

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <string>
 #include <vector>
@@ -67,10 +68,27 @@ void test_generators() {
     check(std::abs(dot::gen_b(0) - (0.5 + 3 * 1e-3)) < 1e-15, "gen_b(0) == 0.503");
     // (1*7+3) % 512 = 10
     check(std::abs(dot::gen_b(1) - (0.5 + 10 * 1e-3)) < 1e-15, "gen_b(1) == 0.51");
+    bool a_matches = true;
+    bool b_matches = true;
+    for (std::uint64_t i = 0; i < 2048; ++i) {
+        // Cố ý làm tròn tích trước phép cộng, kể cả khi bản test bật -march=native.
+        const volatile double scaled_a = static_cast<double>(i % 1024ULL) * 1e-3;
+        const volatile double scaled_b = static_cast<double>((i * 7ULL + 3ULL) % 512ULL) * 1e-3;
+        const double expected_a = 1.0 + scaled_a;
+        const double expected_b = 0.5 + scaled_b;
+        const double actual_a = dot::gen_a(i);
+        const double actual_b = dot::gen_b(i);
+        a_matches &= std::memcmp(&actual_a, &expected_a, sizeof(double)) == 0;
+        b_matches &= std::memcmp(&actual_b, &expected_b, sizeof(double)) == 0;
+    }
+    check(a_matches, "gen_a matches the two-rounding formula bit for bit");
+    check(b_matches, "gen_b matches the two-rounding formula bit for bit");
 }
 
 void test_all_variants_match_reference() {
-    const std::vector<std::uint64_t> sizes = {0, 1, 2, 3, 7, 63, 64, 65, 1000, 12345, 1000003};
+    const std::vector<std::uint64_t> sizes = {
+        0, 1, 2, 3, 7, 63, 64, 65, 1000, 4095, 4096, 4097, 12345, 1000003
+    };
     const std::vector<int> thread_counts = {1, 2, 3, 4, 8};
     for (const Variant& v : variants()) {
         for (std::uint64_t n : sizes) {
@@ -105,6 +123,14 @@ void test_n_zero() {
                   r.bandwidth_gbps == 0.0,
               std::string(v.name) + ": N=0 returns zeros");
     }
+}
+
+void test_large_scalar_regression() {
+    DotConfig cfg;
+    cfg.n = 20000000ULL;
+    const DotResult r = run_dot_seq(cfg);
+    check(rel_err(r.value, reference(cfg.n)) < 1e-11, "seq N=20000000 matches reference");
+    check(r.rel_error < 1e-11, "seq N=20000000 reports rel_error < 1e-11");
 }
 
 void test_schedules_and_chunks() {
@@ -176,6 +202,7 @@ int main() {
     test_generators();
     test_all_variants_match_reference();
     test_n_zero();
+    test_large_scalar_regression();
     test_schedules_and_chunks();
     test_reps_and_verify_flag();
     test_bandwidth_formula();

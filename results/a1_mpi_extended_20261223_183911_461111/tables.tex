@@ -1,0 +1,77 @@
+\begin{longtable}{llll}
+\caption{MPI với N = 1000000, thời gian tính toán tuần tự 0.00058004 s}\\
+\hline
+Số tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\ \hline
+\endfirsthead
+\hline
+Số tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\ \hline
+\endhead
+\hline
+\endlastfoot
+1 & 0.00058011 & 0.9999 & 99.99\% \\
+2 & 0.00028672 & 2.0230 & 101.15\% \\
+4 & 0.00018119 & 3.2013 & 80.03\% \\
+6 & 0.00011353 & 5.1091 & 85.15\% \\
+8 & 0.0001372 & 4.2277 & 52.85\% \\
+10 & 0.00013887 & 4.1769 & 41.77\% \\
+12 & 0.00010901 & 5.3210 & 44.34\% \\
+16 & 0.00019045 & 3.0456 & 19.04\% \\
+\end{longtable}
+
+\begin{longtable}{llll}
+\caption{MPI với N = 10000000, thời gian tính toán tuần tự 0.0073983 s}\\
+\hline
+Số tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\ \hline
+\endfirsthead
+\hline
+Số tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\ \hline
+\endhead
+\hline
+\endlastfoot
+1 & 0.0081687 & 0.9057 & 90.57\% \\
+2 & 0.0058415 & 1.2665 & 63.33\% \\
+4 & 0.0051701 & 1.4310 & 35.77\% \\
+6 & 0.0047676 & 1.5518 & 25.86\% \\
+8 & 0.0051404 & 1.4392 & 17.99\% \\
+10 & 0.0052691 & 1.4041 & 14.04\% \\
+12 & 0.0049209 & 1.5034 & 12.53\% \\
+16 & 0.0049285 & 1.5011 & 9.38\% \\
+\end{longtable}
+
+\begin{longtable}{llll}
+\caption{MPI với N = 100000000, thời gian tính toán tuần tự 0.0759479 s}\\
+\hline
+Số tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\ \hline
+\endfirsthead
+\hline
+Số tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\ \hline
+\endhead
+\hline
+\endlastfoot
+1 & 0.0787567 & 0.9643 & 96.43\% \\
+2 & 0.0581797 & 1.3054 & 65.27\% \\
+4 & 0.0565704 & 1.3425 & 33.56\% \\
+6 & 0.054261 & 1.3997 & 23.33\% \\
+8 & 0.0546635 & 1.3894 & 17.37\% \\
+10 & 0.0494346 & 1.5363 & 15.36\% \\
+12 & 0.0503836 & 1.5074 & 12.56\% \\
+16 & 0.0477471 & 1.5906 & 9.94\% \\
+\end{longtable}
+
+\begin{longtable}{llllll}
+\caption{Cấu hình có thời gian tính toán thấp nhất theo kích thước}\\
+\hline
+N & Biến thể & Luồng hoặc tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\ \hline
+\endfirsthead
+\hline
+N & Biến thể & Luồng hoặc tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\ \hline
+\endhead
+\hline
+\endlastfoot
+1000000 & OpenMP Reduction & 16 & 0.00023735 & 2.4438 & 15.27\% \\
+1000000 & MPI & 12 & 0.00010901 & 5.3210 & 44.34\% \\
+10000000 & OpenMP Reduction & 10 & 0.0049226 & 1.5029 & 15.03\% \\
+10000000 & MPI & 6 & 0.0047676 & 1.5518 & 25.86\% \\
+100000000 & OpenMP Reduction & 6 & 0.0469664 & 1.6171 & 26.95\% \\
+100000000 & MPI & 16 & 0.0477471 & 1.5906 & 9.94\% \\
+\end{longtable}

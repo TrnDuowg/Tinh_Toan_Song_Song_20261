@@ -1,0 +1,29 @@
+% UTF-8; requires longtable. Include with \input in the report.
+\begingroup\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{lllllll}
+\caption{E01–E03 – Cấu hình nhanh nhất theo N và biến thể}\\
+\hline
+TN & Biến thể & N & p & Tính (ms) & Speedup (×) & Eff. (\%) \\ \hline
+\endfirsthead
+\hline
+TN & Biến thể & N & p & Tính (ms) & Speedup (×) & Eff. (\%) \\ \hline
+\endhead
+\hline
+\endlastfoot
+E01 & seq & 1000000 & 1 & 0.59755 & 1 & 100 \\
+E01 & seq\_simd & 1000000 & 1 & 0.45952 & 1.3004 & 130.04 \\
+E01 & omp\_false\_sharing & 1000000 & 16 & 0.54258 & 1.1013 & 6.8832 \\
+E01 & omp\_padded & 1000000 & 16 & 0.43506 & 1.3735 & 8.5843 \\
+E01 & omp\_reduction & 1000000 & 16 & 0.27142 & 2.2016 & 13.76 \\
+E02 & seq & 10000000 & 1 & 7.9058 & 1 & 100 \\
+E02 & seq\_simd & 10000000 & 1 & 6.6775 & 1.1839 & 118.39 \\
+E02 & omp\_false\_sharing & 10000000 & 16 & 5.7256 & 1.3808 & 8.6299 \\
+E02 & omp\_padded & 10000000 & 12 & 5.6196 & 1.4068 & 11.724 \\
+E02 & omp\_reduction & 10000000 & 4 & 5.1131 & 1.5462 & 38.655 \\
+E03 & seq & 100000000 & 1 & 74.906 & 1 & 100 \\
+E03 & seq\_simd & 100000000 & 1 & 66.228 & 1.131 & 113.1 \\
+E03 & omp\_false\_sharing & 100000000 & 16 & 51.131 & 1.465 & 9.156 \\
+E03 & omp\_padded & 100000000 & 12 & 48.35 & 1.5492 & 12.91 \\
+E03 & omp\_reduction & 100000000 & 6 & 47.71 & 1.57 & 26.167 \\
+\end{longtable}
+\endgroup
