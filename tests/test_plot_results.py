@@ -63,9 +63,10 @@ class TestPerf(unittest.TestCase):
     def test_every_variant_has_its_own_color(self):
         self.assertEqual(
             set(pr.VARIANT_COLORS),
-            {"seq", "seq_simd", "omp_critical", "omp_atomic", "omp_thread_local", "omp_fused_padded_simd"},
+            {"seq", "seq_simd", "omp_critical", "omp_atomic", "omp_thread_local", "omp_fused_padded_simd", "mpi"},
         )
-        self.assertEqual(len(set(pr.VARIANT_COLORS.values())), 6)
+        self.assertEqual(len(set(pr.VARIANT_COLORS.values())), 7)
+        self.assertEqual(len(set(pr.VARIANT_MARKERS.values())), 7)
 
     def test_errorbar_is_delta_from_median(self):
         row = {"t_compute_median_ms": "10", "t_compute_min_ms": "8", "t_compute_max_ms": "15"}
@@ -75,7 +76,8 @@ class TestPerf(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = Path(tmp) / "not" / "yet" / "there"
             for fn in (pr.plot_scaling, pr.plot_schedule, pr.plot_contention, pr.plot_sweep_n,
-                       pr.plot_sweep_d, pr.plot_sweep_k, pr.plot_sweep_d_synth, pr.plot_rss):
+                       pr.plot_sweep_d, pr.plot_sweep_k, pr.plot_sweep_d_synth, pr.plot_rss,
+                       pr.plot_e18_scaling, pr.plot_e18_overhead):
                 self.assertGreater(fn(SUMMARY, out_dir).stat().st_size, 10_000, fn.__name__)
 
     def test_tables_use_csv_values(self):
@@ -85,11 +87,14 @@ class TestPerf(unittest.TestCase):
             data = out.read_bytes()
         self.assertNotIn(b"\r", data)
         text = data.decode("utf-8")
-        for exp in ("E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E16"):
+        for exp in ("E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E16", "E18"):
             self.assertIn(exp, text)
         self.assertIn("3357.1", text)  # E05 fused p=12, t_compute median
         self.assertIn("730.8", text)  # Peak RSS MiB (E11 N=5M, D=18)
         self.assertIn("synthetic_skewed_n1000000_d18_k32", text)  # E08
+        self.assertIn("3500.5", text)  # E18 mpi K=128 p=8, t_compute median
+        self.assertIn("200.5", text)   # E18 mpi K=128 p=8, t_comm median
+        self.assertIn("366.9", text)   # E18 mpi K=128 p=8, Peak RSS MiB
 
 
 SSE_DIR = ROOT / "results/raw/sse"
@@ -161,12 +166,13 @@ class TestInitAndConvergence(unittest.TestCase):
             finally:
                 os.chdir(before)
             self.assertEqual(rc, 0)
-            self.assertEqual(len(list((Path(tmp) / "figs").glob("a2_*.png"))), 11)
+            self.assertEqual(len(list((Path(tmp) / "figs").glob("a2_*.png"))), 13)
             data = (Path(tmp) / "t.md").read_bytes()
         self.assertNotIn(b"\r", data)
         text = data.decode("utf-8")
         self.assertIn("## E14", text)
         self.assertIn("## E15", text)
+        self.assertIn("## E18", text)
         self.assertIn("converged", text)
         self.assertIn("3.39", text)  # init speedup 6697.40 / 1975.95
 

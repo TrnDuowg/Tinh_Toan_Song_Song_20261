@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plot the A2 K-means results (E05-E16) from the measured CSV files.
+"""Plot the A2 K-means results (E05-E16, E18) from the measured CSV files.
 
 @spec docs/interface_contract.md (§6.2, §8)
 Usage: python scripts/plot_results.py
@@ -37,8 +37,9 @@ VARIANT_COLORS = {
     "omp_atomic": "#f2a600",
     "omp_thread_local": "#6a4ce2",
     "omp_fused_padded_simd": "#008a17",
+    "mpi": "#d62728",
 }
-VARIANT_MARKERS = dict(zip(VARIANT_COLORS, ("o", "s", "v", "P", "^", "D")))
+VARIANT_MARKERS = dict(zip(VARIANT_COLORS, ("o", "s", "v", "P", "^", "D", "X")))
 REFERENCE_COLOR = "#666666"
 X_LABELS = {"n": "Số điểm N", "d": "Số chiều D", "k": "Số cụm K"}
 SCHEDULES = ("static", "dynamic", "guided")
@@ -156,6 +157,70 @@ def _save(fig, path: Path) -> Path:
 def _legend_below(fig, handles, labels=None, ncols: int = 3) -> None:
     labels = labels or [h.get_label() for h in handles]
     fig.legend(handles, labels, loc="outside lower center", ncols=ncols, frameon=False)
+
+
+def plot_e18_scaling(summary: Sequence[Row], out_dir: Path) -> Path:
+    rows = select(summary, "E18")
+    ks = sorted({int(r["k"]) for r in rows})
+    variants = ("omp_thread_local", "omp_fused_padded_simd", "mpi")
+    fig, axes = _figure(len(ks), "E18: đối chiếu MPI và OpenMP (N = 1M, D = 18, 20 vòng)", rows)
+    for ax, k_val in zip(axes, ks):
+        k_rows = [r for r in rows if int(r["k"]) == k_val]
+        seq_ms = float(select(k_rows, "E18", variant="seq")[0]["t_compute_median_ms"])
+        ps = sorted({int(r["threads"]) for r in k_rows if r["variant"] in variants})
+        ax.axhline(seq_ms, linestyle="--", linewidth=1.8, color=VARIANT_COLORS["seq"], label="seq (p=1)")
+        for variant in variants:
+            group = sorted((r for r in k_rows if r["variant"] == variant), key=lambda r: int(r["threads"]))
+            ax.errorbar(_num(group, "threads"), _num(group, "t_compute_median_ms"),
+                        yerr=spread(group), capsize=3, **_style(variant))
+        ax.set_title(f"K = {k_val}")
+        ax.set_xlabel("Số luồng / tiến trình p")
+        ax.set_ylabel("t_compute (ms), thanh sai số min–max")
+        ax.set_xticks(ps)
+        ax.set_ylim(bottom=0)
+    _legend_below(fig, axes[0].get_legend_handles_labels()[0], ncols=4)
+    return _save(fig, Path(out_dir) / "a2_e18_mpi_vs_omp.png")
+
+
+def plot_e18_overhead(summary: Sequence[Row], out_dir: Path) -> Path:
+    rows = select(summary, "E18")
+    ks = sorted({int(r["k"]) for r in rows})
+    ps = sorted({int(r["threads"]) for r in rows if r["variant"] == "mpi"})
+    fig, (ax_c, ax_r) = _figure(2, "E18: chi phí truyền thông MPI và bộ nhớ Peak RSS", rows)
+
+    k_colors = {32: "#f47230", 128: VARIANT_COLORS["mpi"]}
+    for idx, k_val in enumerate(ks):
+        group = sorted(select(rows, "E18", variant="mpi", k=str(k_val)), key=lambda r: int(r["threads"]))
+        offset = (idx - (len(ks) - 1) / 2) * 0.36
+        drawn = ax_c.bar([i + offset for i in range(len(ps))], _num(group, "t_comm_median_ms"), 0.35,
+                         color=k_colors.get(k_val, VARIANT_COLORS["mpi"]), edgecolor="white", label=f"K = {k_val}")
+        ax_c.bar_label(drawn, fmt="%.1f", padding=2, fontsize=8)
+    ax_c.set_xticks(range(len(ps)), [str(p) for p in ps])
+    ax_c.set_xlabel("Số tiến trình MPI (p)")
+    ax_c.set_ylabel("t_comm median (ms)")
+    ax_c.set_title("Thời gian truyền thông MPI_Allreduce")
+    ax_c.margins(y=0.14)
+    ax_c.legend(loc="upper left", frameon=False)
+
+    k_ref = str(max(ks))
+    rss_rows = [r for r in rows if r["k"] == k_ref]
+    seq_rss = float(select(rss_rows, "E18", variant="seq")[0]["peak_rss_max_mib"])
+    ax_r.axhline(seq_rss, linestyle="--", linewidth=1.6, color=VARIANT_COLORS["seq"], label="seq (p=1)")
+    rss_variants = ("omp_thread_local", "omp_fused_padded_simd", "mpi")
+    width = 0.26
+    for i, variant in enumerate(rss_variants):
+        group = sorted((r for r in rss_rows if r["variant"] == variant), key=lambda r: int(r["threads"]))
+        drawn = ax_r.bar([j + (i - 1) * width for j in range(len(ps))], _num(group, "peak_rss_max_mib"),
+                         width - 0.01, color=VARIANT_COLORS[variant], edgecolor="white", label=variant)
+        if variant == "mpi":
+            ax_r.bar_label(drawn, fmt="%.0f", padding=2, fontsize=8)
+    ax_r.set_xticks(range(len(ps)), [str(p) for p in ps])
+    ax_r.set_xlabel("Số luồng / tiến trình p")
+    ax_r.set_ylabel("Peak RSS lớn nhất (MiB)")
+    ax_r.set_title(f"Bộ nhớ đỉnh (K = {k_ref})")
+    ax_r.margins(y=0.14)
+    ax_r.legend(loc="upper left", frameon=False, fontsize=9)
+    return _save(fig, Path(out_dir) / "a2_e18_mpi_comm_rss.png")
 
 
 def plot_scaling(summary: Sequence[Row], out_dir: Path) -> Path:
@@ -525,6 +590,19 @@ def _convergence_table(raw: Sequence[Row]) -> str:
                      ["init", "seed", "variant", "số vòng", "converged", "SSE cuối"], body)
 
 
+def _e18_table(summary: Sequence[Row]) -> str:
+    cols = (
+        VARIANT_COLUMNS
+        + (("K", "k", None), ("t_comm (ms)", "t_comm_median_ms", 1))
+        + TIME_COLUMNS
+        + SPEEDUP_COLUMNS[:1]
+        + (("efficiency", "efficiency_vs_seq_median", 2),)
+        + RESOURCE_COLUMNS[1:]
+    )
+    return _table("E18: đối chiếu MPI và OpenMP (N = 1,000,000, D = 18, fixed_iter = 20)",
+                  select(summary, "E18"), cols)
+
+
 def write_tables(summary: Sequence[Row], raw: Sequence[Row], out_path: Path) -> None:
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -534,11 +612,13 @@ def write_tables(summary: Sequence[Row], raw: Sequence[Row], out_path: Path) -> 
         "Thời gian là median các lượt đo.\n"
     )
     with out_path.open("w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join([head] + _perf_tables(summary) + [_init_table(summary), _convergence_table(raw)]))
+        f.write("\n".join(
+            [head] + _perf_tables(summary) + [_init_table(summary), _convergence_table(raw), _e18_table(summary)]
+        ))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Plot A2 results (E05-E16) from the measured CSV files.")
+    parser = argparse.ArgumentParser(description="Plot A2 results (E05-E16, E18) from the measured CSV files.")
     parser.add_argument("--summary", type=Path, default=ROOT / "results/summary/a2_summary.csv")
     parser.add_argument("--raw", type=Path, default=ROOT / "results/raw/a2_kmeans_runs.csv")
     parser.add_argument("--sse-dir", type=Path, default=ROOT / "results/raw/sse")
@@ -552,7 +632,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     written = [
         plot(summary, args.out_dir)
         for plot in (plot_scaling, plot_contention, plot_schedule, plot_sweep_n, plot_sweep_d,
-                     plot_sweep_k, plot_sweep_d_synth, plot_rss, plot_init)
+                     plot_sweep_k, plot_sweep_d_synth, plot_rss, plot_init,
+                     plot_e18_scaling, plot_e18_overhead)
     ]
     written.append(plot_sse(args.sse_dir, args.out_dir, summary[0]["machine_id"]))
     written.append(plot_convergence(raw, args.out_dir))
