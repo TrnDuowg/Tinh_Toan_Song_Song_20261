@@ -1,0 +1,39 @@
+{
+    "status":  "OK",
+    "started_at_utc":  "2026-12-26T12:43:16Z",
+    "pilot":  102,
+    "warmups":  102,
+    "measured":  2142,
+    "configurations":  102,
+    "rel_error_limit":  1E-11,
+    "min_pilot_compute_clock_steps":  11374.999999999998,
+    "references":  {
+                       "100000000":  114520419.303168,
+                       "1000000":  1145104.305088,
+                       "10000000":  11451951.294848
+                   },
+    "elapsed_seconds":  580.2637117000004,
+    "finished_at_utc":  "2026-12-26T12:52:56Z",
+    "memory_after":  {
+                         "total":  16788987904,
+                         "available":  6446399488,
+                         "percent":  61.6,
+                         "used":  10342588416,
+                         "free":  6446399488
+                     },
+    "max_rel_error":  1.4242881026688985E-15,
+    "raw_log_reconciliation":  "PASS",
+    "independent_statistics":  "PASS",
+    "exact_input_reference":  "PASS",
+    "report_csv_latex_reconciliation":  "PASS",
+    "efficiency_over_one":  4,
+    "verification":  {
+                         "dot_tests":  "PASS (release and debug)",
+                         "mpi_tests":  "PASS (both binaries at 1, 2, 4 ranks)",
+                         "python_plot_regression":  "PASS (22 tests)",
+                         "latex_compile":  "PASS (5 pages, no overflow or missing glyphs)",
+                         "figures":  "PASS (5 vector PDF and 5 PNG at 300 DPI, visual review complete)",
+                         "git_diff_check":  "PASS"
+                     },
+    "report_script_sha256":  "3f9c17f385b9e73beffb361f3eecb6f2eeba26de25b17f7cfbcc70283dea04b5"
+}

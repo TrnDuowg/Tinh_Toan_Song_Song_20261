@@ -58,9 +58,12 @@ def require_resources(n, *, check_disk=False):
         raise RuntimeError("Insufficient disk space")
 
 
-def build_and_describe(out, cases, env, status):
-    with (out / "build.log").open("w", encoding="utf-8") as log:
-        subprocess.run(BUILD, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
+def build_and_describe(out, cases, env, status, *, build=BUILD, logs=None, probe_dir=None,
+                       metadata_file="machine.json"):
+    logs = out if logs is None else logs
+    probe_dir = out if probe_dir is None else probe_dir
+    with (logs / "build.log").open("w", encoding="utf-8") as log:
+        subprocess.run(build, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
                        check=True, timeout=official.TIMEOUT)
     bench.validate_prerequisites(ROOT, cases, env)
     metadata = bench.collect_machine_metadata(ROOT, "a1_i7_13620h", env)
@@ -69,7 +72,7 @@ def build_and_describe(out, cases, env, status):
     mpi = bench.find_mpiexec(env)
     mpi_version = read(*powershell, "(Get-Item (Get-Command mpiexec.exe).Source).VersionInfo.FileVersion",
                        env=env)
-    binaries = [bench.resolve_binary_path(ROOT, "A1-Dot", variant) for variant in VARIANTS]
+    binaries = sorted({bench.resolve_binary_path(ROOT, case.problem, case.variant) for case in cases})
     metadata.update(
         cpu_model=read(*powershell,
                        "(Get-ItemProperty 'HKLM:\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0').ProcessorNameString"),
@@ -78,7 +81,7 @@ def build_and_describe(out, cases, env, status):
         git_branch=read("git", "branch", "--show-current"), git_status_before=status,
         a1_output_source_diff=read("git", "diff", "HEAD", "--", "src/dot/dot_cli_output.hpp",
                                    "src/dot/main_dot_mpi.cpp"),
-        build_command=BUILD, compiler_path=shutil.which("g++", path=env["PATH"]),
+        build_command=build, compiler_path=shutil.which("g++", path=env["PATH"]),
         make_version=read("mingw32-make", "--version", env=env).splitlines()[0],
         mpiexec=mpi, mpi_runtime_version=mpi_version,
         mpi_affinity="MS-MPI defaults",
@@ -88,7 +91,7 @@ def build_and_describe(out, cases, env, status):
         binary_sha256={str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
                        for path in binaries},
         omp_env_mode="inherit", omp_proc_bind="false", omp_places=None, gomp_cpu_affinity=None,
-        openmp_probe=official.check_workers(out, env),
+        openmp_probe=official.check_workers(probe_dir, env),
         runtime_env={k: v for k, v in env.items() if k.startswith(("OMP_", "GOMP_", "MSMPI_", "TTSS_A1_"))},
         seed=None, generator="Deterministic dot::gen_a(i) and dot::gen_b(i) in src/dot/dot_common.hpp",
         memory_budget="16*N vector bytes; scalar verification state; available RAM >= max(1.6 GB, 32*N)",
@@ -100,7 +103,7 @@ def build_and_describe(out, cases, env, status):
             "peak_rss": "MPI sums rank-local peaks (possibly at different instants); other variants use one process",
         },
     )
-    official.write_json(out / "machine.json", metadata)
+    official.write_json(out / metadata_file, metadata)
     if ("i7-13620H" not in metadata["cpu_model"] or metadata["physical_cores"] != 10
             or metadata["logical_threads"] != 16 or not metadata["os"].startswith("Windows-11")):
         raise RuntimeError("The current host does not match the Windows A1 machine")

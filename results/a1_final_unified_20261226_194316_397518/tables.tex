@@ -1,0 +1,304 @@
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Phiên bản & Số luồng & Thời gian (s) & Tăng tốc & Hiệu suất \\
+\midrule
+Tuần tự & 1 & 0.00055886 & 1.000000 & 1.000000 \\
+Tuần tự + SIMD & 1 & 0.00039622 & 1.410479 & 1.410479 \\
+OpenMP Reduction & 1 & 0.00095920 & 0.582631 & 0.582631 \\
+OpenMP Reduction & 2 & 0.00053993 & 1.035060 & 0.517530 \\
+OpenMP Reduction & 4 & 0.00041889 & 1.334145 & 0.333536 \\
+OpenMP Reduction & 6 & 0.00037660 & 1.483962 & 0.247327 \\
+OpenMP Reduction & 8 & 0.00037060 & 1.507987 & 0.188498 \\
+OpenMP Reduction & 10 & 0.00034997 & 1.596880 & 0.159688 \\
+OpenMP Reduction & 12 & 0.00032391 & 1.725356 & 0.143780 \\
+\textbf{OpenMP Reduction} & \textbf{16} & \textbf{0.00028113} & \textbf{1.987906} & \textbf{0.124244} \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian tính toán của OpenMP Reduction với $N = 10^{6}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Phiên bản & Số tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\
+\midrule
+Tuần tự & 1 & 0.00055886 & 1.000000 & 1.000000 \\
+MPI & 1 & 0.00054731 & 1.021103 & 1.021103 \\
+MPI & 2 & 0.00031184 & 1.792137 & 0.896068 \\
+MPI & 4 & 0.00020477 & 2.729208 & 0.682302 \\
+MPI & 6 & 0.00013837 & 4.038881 & 0.673147 \\
+MPI & 8 & 0.00015291 & 3.654830 & 0.456854 \\
+MPI & 10 & 0.00013466 & 4.150156 & 0.415016 \\
+\textbf{MPI} & \textbf{12} & \textbf{0.00012310} & \textbf{4.539886} & \textbf{0.378324} \\
+MPI & 16 & 0.00030285 & 1.845336 & 0.115333 \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian tính toán của MPI với $N = 10^{6}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Số luồng & False Sharing (s) & Padding (s) & Reduction (s) \\
+\midrule
+1 & 0.00205462 & 0.00202735 & 0.00095920 \\
+2 & 0.00114685 & 0.00104659 & 0.00053993 \\
+4 & 0.00075166 & 0.00070199 & 0.00041889 \\
+6 & 0.00061093 & 0.00054769 & 0.00037660 \\
+8 & 0.00073674 & 0.00065779 & 0.00037060 \\
+10 & 0.00070447 & 0.00062620 & 0.00034997 \\
+12 & 0.00064000 & 0.00054623 & 0.00032391 \\
+\textbf{16} & \textbf{0.00056727} & \textbf{0.00043654} & \textbf{0.00028113} \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian tính toán của ba phương án cộng dồn với $N = 10^{6}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Số tiến trình & Tính toán (s) & Trung vị Reduce (s) & Q1 (s) & Q3 (s) & Tỷ lệ \\
+\midrule
+1 & 0.00054731 & 0.00000242 & 0.00000222 & 0.00000288 & 0.004422 \\
+2 & 0.00031184 & 0.00000430 & 0.00000219 & 0.00000884 & 0.013789 \\
+4 & 0.00020477 & 0.00002239 & 0.00000573 & 0.00003760 & 0.109342 \\
+6 & 0.00013837 & 0.00001248 & 0.00000448 & 0.00005125 & 0.090193 \\
+8 & 0.00015291 & 0.00003094 & 0.00000947 & 0.00004621 & 0.202341 \\
+10 & 0.00013466 & 0.00003970 & 0.00002516 & 0.00006076 & 0.294817 \\
+\textbf{12} & \textbf{0.00012310} & \textbf{0.00004407} & \textbf{0.00001979} & \textbf{0.00007429} & \textbf{0.358002} \\
+16 & 0.00030285 & 0.00024254 & 0.00013758 & 0.00028145 & 0.800859 \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian trong MPI\_Reduce tại tiến trình gốc với $N = 10^{6}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Phiên bản & Số luồng & Thời gian (s) & Tăng tốc & Hiệu suất \\
+\midrule
+Tuần tự & 1 & 0.00761530 & 1.000000 & 1.000000 \\
+Tuần tự + SIMD & 1 & 0.00654530 & 1.163476 & 1.163476 \\
+OpenMP Reduction & 1 & 0.01027690 & 0.741011 & 0.741011 \\
+OpenMP Reduction & 2 & 0.00658230 & 1.156936 & 0.578468 \\
+\textbf{OpenMP Reduction} & \textbf{4} & \textbf{0.00538360} & \textbf{1.414537} & \textbf{0.353634} \\
+OpenMP Reduction & 6 & 0.00601590 & 1.265862 & 0.210977 \\
+OpenMP Reduction & 8 & 0.00554100 & 1.374355 & 0.171794 \\
+OpenMP Reduction & 10 & 0.00572490 & 1.330207 & 0.133021 \\
+OpenMP Reduction & 12 & 0.00563090 & 1.352413 & 0.112701 \\
+OpenMP Reduction & 16 & 0.00551070 & 1.381912 & 0.086369 \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian tính toán của OpenMP Reduction với $N = 10^{7}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Phiên bản & Số tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\
+\midrule
+Tuần tự & 1 & 0.00761530 & 1.000000 & 1.000000 \\
+MPI & 1 & 0.00803550 & 0.947707 & 0.947707 \\
+MPI & 2 & 0.00593900 & 1.282253 & 0.641126 \\
+MPI & 4 & 0.00578850 & 1.315591 & 0.328898 \\
+MPI & 6 & 0.00604370 & 1.260039 & 0.210007 \\
+MPI & 8 & 0.00565390 & 1.346911 & 0.168364 \\
+MPI & 10 & 0.00526920 & 1.445248 & 0.144525 \\
+\textbf{MPI} & \textbf{12} & \textbf{0.00514000} & \textbf{1.481576} & \textbf{0.123465} \\
+MPI & 16 & 0.00584750 & 1.302317 & 0.081395 \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian tính toán của MPI với $N = 10^{7}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Số luồng & False Sharing (s) & Padding (s) & Reduction (s) \\
+\midrule
+1 & 0.02014930 & 0.02026930 & 0.01027690 \\
+2 & 0.01202680 & 0.01087550 & 0.00658230 \\
+\textbf{4} & \textbf{0.00765600} & \textbf{0.00633920} & \textbf{0.00538360} \\
+6 & 0.00787800 & 0.00668970 & 0.00601590 \\
+8 & 0.00712250 & 0.00612940 & 0.00554100 \\
+10 & 0.00625300 & 0.00558070 & 0.00572490 \\
+12 & 0.00581670 & 0.00544370 & 0.00563090 \\
+16 & 0.00571430 & 0.00594080 & 0.00551070 \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian tính toán của ba phương án cộng dồn với $N = 10^{7}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Số tiến trình & Tính toán (s) & Trung vị Reduce (s) & Q1 (s) & Q3 (s) & Tỷ lệ \\
+\midrule
+1 & 0.00803550 & 0.00001640 & 0.00001480 & 0.00001730 & 0.002041 \\
+2 & 0.00593900 & 0.00017980 & 0.00001820 & 0.00021930 & 0.030274 \\
+4 & 0.00578850 & 0.00038670 & 0.00004890 & 0.00070670 & 0.066805 \\
+6 & 0.00604370 & 0.00058150 & 0.00010500 & 0.00155560 & 0.096216 \\
+8 & 0.00565390 & 0.00025950 & 0.00005970 & 0.00080890 & 0.045898 \\
+10 & 0.00526920 & 0.00077850 & 0.00034860 & 0.00114560 & 0.147745 \\
+\textbf{12} & \textbf{0.00514000} & \textbf{0.00077870} & \textbf{0.00047410} & \textbf{0.00089600} & \textbf{0.151498} \\
+16 & 0.00584750 & 0.00272480 & 0.00121290 & 0.00350090 & 0.465977 \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian trong MPI\_Reduce tại tiến trình gốc với $N = 10^{7}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Phiên bản & Số luồng & Thời gian (s) & Tăng tốc & Hiệu suất \\
+\midrule
+Tuần tự & 1 & 0.07288860 & 1.000000 & 1.000000 \\
+Tuần tự + SIMD & 1 & 0.05990830 & 1.216669 & 1.216669 \\
+OpenMP Reduction & 1 & 0.10242920 & 0.711600 & 0.711600 \\
+OpenMP Reduction & 2 & 0.06041210 & 1.206523 & 0.603262 \\
+OpenMP Reduction & 4 & 0.05274500 & 1.381905 & 0.345476 \\
+OpenMP Reduction & 6 & 0.05366920 & 1.358109 & 0.226351 \\
+OpenMP Reduction & 8 & 0.05105610 & 1.427618 & 0.178452 \\
+OpenMP Reduction & 10 & 0.05224140 & 1.395227 & 0.139523 \\
+OpenMP Reduction & 12 & 0.05122810 & 1.422825 & 0.118569 \\
+\textbf{OpenMP Reduction} & \textbf{16} & \textbf{0.04986070} & \textbf{1.461845} & \textbf{0.091365} \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian tính toán của OpenMP Reduction với $N = 10^{8}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Phiên bản & Số tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\
+\midrule
+Tuần tự & 1 & 0.07288860 & 1.000000 & 1.000000 \\
+MPI & 1 & 0.07345330 & 0.992312 & 0.992312 \\
+MPI & 2 & 0.05878890 & 1.239836 & 0.619918 \\
+MPI & 4 & 0.05162780 & 1.411809 & 0.352952 \\
+MPI & 6 & 0.05111610 & 1.425942 & 0.237657 \\
+MPI & 8 & 0.04984430 & 1.462326 & 0.182791 \\
+MPI & 10 & 0.04924030 & 1.480263 & 0.148026 \\
+MPI & 12 & 0.04936790 & 1.476437 & 0.123036 \\
+\textbf{MPI} & \textbf{16} & \textbf{0.04892040} & \textbf{1.489943} & \textbf{0.093121} \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian tính toán của MPI với $N = 10^{8}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Số luồng & False Sharing (s) & Padding (s) & Reduction (s) \\
+\midrule
+1 & 0.20580710 & 0.20725650 & 0.10242920 \\
+2 & 0.11343820 & 0.10467940 & 0.06041210 \\
+4 & 0.06931510 & 0.05841150 & 0.05274500 \\
+6 & 0.06117810 & 0.05544600 & 0.05366920 \\
+8 & 0.06074510 & 0.05618020 & 0.05105610 \\
+10 & 0.05673870 & 0.05389560 & 0.05224140 \\
+12 & 0.05216400 & 0.05187730 & 0.05122810 \\
+\textbf{16} & \textbf{0.05072680} & \textbf{0.05143770} & \textbf{0.04986070} \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian tính toán của ba phương án cộng dồn với $N = 10^{8}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Số tiến trình & Tính toán (s) & Trung vị Reduce (s) & Q1 (s) & Q3 (s) & Tỷ lệ \\
+\midrule
+1 & 0.07345330 & 0.00001610 & 0.00001530 & 0.00001790 & 0.000219 \\
+2 & 0.05878890 & 0.00056860 & 0.00001850 & 0.00135590 & 0.009672 \\
+4 & 0.05162780 & 0.00160140 & 0.00002460 & 0.00214930 & 0.031018 \\
+6 & 0.05111610 & 0.00506760 & 0.00077720 & 0.00766000 & 0.099139 \\
+8 & 0.04984430 & 0.00259230 & 0.00186140 & 0.00401750 & 0.052008 \\
+10 & 0.04924030 & 0.00190340 & 0.00144740 & 0.00474560 & 0.038655 \\
+12 & 0.04936790 & 0.00255050 & 0.00020180 & 0.00376660 & 0.051663 \\
+\textbf{16} & \textbf{0.04892040} & \textbf{0.00651090} & \textbf{0.00329430} & \textbf{0.01302420} & \textbf{0.133092} \\
+\bottomrule
+\end{tabular}
+\caption{Thời gian trong MPI\_Reduce tại tiến trình gốc với $N = 10^{8}$}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+N & Phiên bản & Số luồng/tiến trình & Thời gian (s) & Tăng tốc & Hiệu suất \\
+\midrule
+1000000 & OpenMP Reduction & 16 & 0.00028113 & 1.987906 & 0.124244 \\
+\textbf{1000000} & \textbf{MPI} & \textbf{12} & \textbf{0.00012310} & \textbf{4.539886} & \textbf{0.378324} \\
+10000000 & OpenMP Reduction & 4 & 0.00538360 & 1.414537 & 0.353634 \\
+\textbf{10000000} & \textbf{MPI} & \textbf{12} & \textbf{0.00514000} & \textbf{1.481576} & \textbf{0.123465} \\
+100000000 & OpenMP Reduction & 16 & 0.04986070 & 1.461845 & 0.091365 \\
+\textbf{100000000} & \textbf{MPI} & \textbf{16} & \textbf{0.04892040} & \textbf{1.489943} & \textbf{0.093121} \\
+\bottomrule
+\end{tabular}
+\caption{Cấu hình có thời gian tính toán thấp nhất của OpenMP Reduction và MPI}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Phiên bản & Tính toán (s) & Khởi tạo + tính toán (s) & Toàn chương trình (s) \\
+\midrule
+Tuần tự & 0.00055886 (1) & 0.00334683 (1) & 0.01869140 (1) \\
+Tuần tự + SIMD & 0.00039622 (1) & 0.00312202 (1) & 0.01738200 (1) \\
+False Sharing & 0.00056727 (16) & 0.00246160 (6) & 0.01849530 (16) \\
+Padding & 0.00043654 (16) & 0.00224294 (8) & 0.01716610 (16) \\
+OpenMP Reduction & 0.00028113 (16) & 0.00208271 (6) & 0.01557640 (16) \\
+\textbf{MPI} & \textbf{0.00012310 (12)} & \textbf{0.00080471 (16)} & \textbf{0.05355250 (2)} \\
+\bottomrule
+\end{tabular}
+\caption{Trung vị thấp nhất theo từng phạm vi với $N = 10^{6}$. Số trong ngoặc là số luồng hoặc tiến trình tối ưu của cột tương ứng.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Phiên bản & Tính toán (s) & Khởi tạo + tính toán (s) & Toàn chương trình (s) \\
+\midrule
+Tuần tự & 0.00761530 (1) & 0.03302110 (1) & 0.07133820 (1) \\
+Tuần tự + SIMD & 0.00654530 (1) & 0.03290350 (1) & 0.07190990 (1) \\
+False Sharing & 0.00571430 (16) & 0.01840870 (12) & 0.05770730 (12) \\
+Padding & 0.00544370 (12) & 0.01800730 (10) & 0.05660380 (10) \\
+OpenMP Reduction & 0.00538360 (4) & 0.01816290 (16) & 0.05657870 (8) \\
+\textbf{MPI} & \textbf{0.00514000 (12)} & \textbf{0.01021980 (16)} & \textbf{0.09602710 (2)} \\
+\bottomrule
+\end{tabular}
+\caption{Trung vị thấp nhất theo từng phạm vi với $N = 10^{7}$. Số trong ngoặc là số luồng hoặc tiến trình tối ưu của cột tương ứng.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Phiên bản & Tính toán (s) & Khởi tạo + tính toán (s) & Toàn chương trình (s) \\
+\midrule
+Tuần tự & 0.07288860 (1) & 0.35992970 (1) & 0.67640090 (1) \\
+Tuần tự + SIMD & 0.05990830 (1) & 0.34390280 (1) & 0.66379690 (1) \\
+False Sharing & 0.05072680 (16) & 0.20716150 (12) & 0.52107460 (12) \\
+Padding & 0.05143770 (16) & 0.19935560 (16) & 0.51784360 (8) \\
+OpenMP Reduction & 0.04986070 (16) & 0.20068900 (16) & 0.52117020 (16) \\
+\textbf{MPI} & \textbf{0.04892040 (16)} & \textbf{0.15304990 (16)} & \textbf{0.50926440 (4)} \\
+\bottomrule
+\end{tabular}
+\caption{Trung vị thấp nhất theo từng phạm vi với $N = 10^{8}$. Số trong ngoặc là số luồng hoặc tiến trình tối ưu của cột tương ứng.}
+\end{table}
