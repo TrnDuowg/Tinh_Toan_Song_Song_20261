@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import re
@@ -65,13 +66,13 @@ def exact_references():
     return {str(n): float((n // 1024) * period + sum(terms[:n % 1024])) for n in run.SIZES}
 
 
-def audit(source, quality):
-    cases = run.matrix()
-    rounds = run.schedule(cases)
+def audit(source, quality, runs):
+    cases = run.matrix(runs)
+    rounds = run.schedule(cases, runs)
     count = len(cases)
     require(quality["status"] in ("MEASURED", "OK"), "Official measurements are incomplete")
     require((quality["pilot"], quality["configurations"], quality["warmups"], quality["measured"])
-            == (count, count, count, count * run.RUNS), "Unexpected quality counts")
+            == (count, count, count, count * runs), "Unexpected quality counts")
     expected_refs = exact_references()
     require(quality["references"] == expected_refs, "Kahan reference differs from exact binary64 inputs")
     plan = read_json(source / "matrix.json")
@@ -123,12 +124,12 @@ def audit(source, quality):
     return groups
 
 
-def summarize(groups):
+def summarize(groups, runs):
     output = {}
-    for case in run.matrix():
+    for case in run.matrix(runs):
         key = case.n, case.variant, case.threads
         trials = groups[key]
-        require(len(trials) == run.RUNS, f"Unexpected sample count for {key}")
+        require(len(trials) == runs, f"Unexpected sample count for {key}")
         row = dict(n=case.n, variant=case.variant, p=case.threads, reps=case.reps, runs=len(trials))
         for field, (name, unit) in METRICS.items():
             values = [float(r[field]) for r in trials if r[field] != ""]
@@ -161,10 +162,11 @@ def audit_statistics(source, groups):
                         f"Unexpected communication stats for {key}")
                 continue
             v = sorted(float(trial[field]) for trial in trials)
-            shifted = [x - v[10] for x in v]
-            avg = math.fsum(shifted) / 21
-            expected = dict(min=v[0], q1=v[5], median=v[10], q3=v[15], max=v[20], iqr=v[15]-v[5],
-                            std=math.sqrt(math.fsum((x - avg)**2 for x in shifted) / 20))
+            q1, median, q3 = statistics.quantiles(v, method="inclusive")
+            shifted = [x - median for x in v]
+            avg = math.fsum(shifted) / len(v)
+            expected = dict(min=v[0], q1=q1, median=median, q3=q3, max=v[-1], iqr=q3 - q1,
+                            std=math.sqrt(math.fsum((x - avg)**2 for x in shifted) / (len(v) - 1)))
             for stat, value in expected.items():
                 require(math.isclose(float(row[stat_key(name, stat, unit)]), value, rel_tol=1e-12),
                         f"Independent {stat} check failed for {key} / {field}")
@@ -172,8 +174,8 @@ def audit_statistics(source, groups):
         for speed, efficiency, baseline in (
             ("s_seq", "e_seq", (n, "seq", 1)), ("s_self", "e_self", (n, variant, 1))
         ):
-            base = sorted(float(v["t_compute_ms"]) for v in groups[baseline])[10]
-            expected = base / sorted(float(v["t_compute_ms"]) for v in trials)[10]
+            base = statistics.median(float(v["t_compute_ms"]) for v in groups[baseline])
+            expected = base / statistics.median(float(v["t_compute_ms"]) for v in trials)
             require(float(row[speed]) == expected and float(row[efficiency]) == expected / p,
                     f"Independent speedup check failed for {key}")
 
@@ -290,16 +292,17 @@ def superlinear(summary, groups):
                 continue
             same_round = [float(a["t_compute_ms"]) / (p * float(b["t_compute_ms"]))
                           for a, b in zip(groups[baseline], groups[key], strict=True)]
-            ordered = sorted(same_round)
+            q1, median, q3 = statistics.quantiles(same_round, method="inclusive")
+            midpoint = len(same_round) // 2
             rows.append(dict(n=n, variant=variant, p=p, baseline=baseline[1], kind=metric,
-                             efficiency=row[metric], round_median=ordered[10], round_q1=ordered[5],
-                             round_q3=ordered[15], rounds_above_one=sum(x > 1 for x in same_round),
-                             first_10_median=statistics.median(same_round[:10]),
-                             final_11_median=statistics.median(same_round[10:])))
+                             efficiency=row[metric], round_median=median, round_q1=q1,
+                             round_q3=q3, rounds_above_one=sum(x > 1 for x in same_round),
+                             first_half_median=statistics.median(same_round[:midpoint]),
+                             final_half_median=statistics.median(same_round[midpoint:])))
     return rows
 
 
-def readme(source, quality, summary, best, over_one):
+def readme(source, quality, summary, best, over_one, runs):
     lookup = {(r["n"], r["variant"], r["criterion"]): r for r in best}
     meta = read_json(source / "metadata.json")
     power_plan = meta["power_scheme"].rsplit("(", 1)[-1].rstrip(")")
@@ -364,7 +367,12 @@ def readme(source, quality, summary, best, over_one):
             scale = 1 if scope == WALL else 1000
             lines.append(f"  - {SCOPES[scope]}. Reduction p = {a['p']}, {a[scope]/scale:.8f} s. "
                          f"MPI p = {b['p']}, {b[scope]/scale:.8f} s.")
-    lines.extend(["", "Timer tính toán MPI chạy trên rank 0 và bao gồm tập hợp MPI_Reduce. "
+    mpi_scope = ("Timer tính toán MPI lấy thời gian dài nhất trong các rank, chia cho reps, "
+                 "và bao gồm MPI_Reduce cộng kết quả. Timer khởi tạo lấy thời gian cấp phát và điền dữ liệu "
+                 "dài nhất trong các rank. MPI_MAX tổng hợp số đo sau khi cả hai timer đã dừng. "
+                 if "runs_per_configuration" in meta else
+                 "Timer tính toán MPI chạy trên rank 0 và bao gồm tập hợp MPI_Reduce. ")
+    lines.extend(["", mpi_scope +
                   "Timer Reduce gồm cả thời gian rank 0 chờ các tiến trình khác. Tỷ lệ trong bảng "
                   "là tỷ số của hai trung vị. Tổng khởi tạo và tính toán bằng một lần khởi tạo cộng "
                   "thời gian tính toán trung bình trên mỗi lần lặp. Thời gian toàn chương trình bao gồm "
@@ -379,9 +387,9 @@ def readme(source, quality, summary, best, over_one):
             baseline = "tuần tự" if row["kind"] == "e_seq" else "cùng phiên bản tại p = 1"
             lines.append(f"- {STYLES[row['variant']][2]}, N = {row['n']:,}, p = {row['p']}, "
                          f"mốc {baseline}. Hiệu suất {row['efficiency']:.6f}, "
-                         f"vượt 1 trong {row['rounds_above_one']}/21 vòng, "
+                         f"vượt 1 trong {row['rounds_above_one']}/{runs} vòng, "
                          f"Q1–Q3 [{row['round_q1']:.6f}, {row['round_q3']:.6f}], "
-                         f"hai nửa đợt {row['first_10_median']:.6f} và {row['final_11_median']:.6f}.")
+                         f"hai nửa đợt {row['first_half_median']:.6f} và {row['final_half_median']:.6f}.")
     else:
         lines.append("Hiệu suất từ trung vị không vượt 1 với cả hai mốc.")
     if not any(row["p"] > 1 for row in over_one):
@@ -426,7 +434,7 @@ def readme(source, quality, summary, best, over_one):
     (source / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def figures(summary, out):
+def figures(summary, out, runs):
     out.mkdir(exist_ok=True)
     specs = (
         ("A1_Thoi_gian", "Thời gian tính toán của OpenMP Reduction và MPI", "Thời gian (ms)", COMPUTE, PARALLEL),
@@ -463,7 +471,7 @@ def figures(summary, out):
                    "Số luồng" if variants == OMP else "Số luồng hoặc tiến trình")
             ax.grid(axis="y", color="#dedede", linewidth=0.6)
         note = ("Trung vị và khoảng Q1–Q3, quy đổi theo trung vị tuần tự cố định"
-                if metric in ("s_seq", "e_seq") else "Trung vị và khoảng Q1–Q3 từ 21 lượt đo mỗi cấu hình")
+                if metric in ("s_seq", "e_seq") else f"Trung vị và khoảng Q1–Q3 từ {runs} lượt đo mỗi cấu hình")
         handles, labels = axes[0].get_legend_handles_labels()
         fig.legend(handles, labels, title=note, loc="outside lower center",
                    ncols=len(labels), frameon=False, fontsize=9)
@@ -473,29 +481,56 @@ def figures(summary, out):
         plt.close(fig)
 
 
+def compare_previous(source, summary, runs, previous_source):
+    require(previous_source.resolve() != source.resolve(), "Comparison needs a distinct previous run")
+    previous_runs = read_json(previous_source / "metadata.json").get("runs_per_configuration", 21)
+    previous_groups = audit(previous_source, read_json(previous_source / "quality.json"), previous_runs)
+    previous = summarize(previous_groups, previous_runs)
+    rows = []
+    for key, current in summary.items():
+        old = previous[key]
+        row = {field: current[field] for field in ("n", "variant", "p")}
+        row.update(current_runs=runs, previous_runs=previous_runs, previous_batch=previous_source.name)
+        for metric in ("t_init_median_ms", COMPUTE, TOTAL, COMM, "bandwidth_median_gbps"):
+            new_value, old_value = current[metric], old[metric]
+            row[f"current_{metric}"] = new_value
+            row[f"previous_{metric}"] = old_value
+            row[f"change_pct_{metric}"] = 100 * (new_value / old_value - 1) if old_value else ""
+        rows.append(row)
+    save_csv(source / "previous_comparison.csv", rows)
+    official.write_json(source / "previous_comparison.json", rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    source = parser.parse_args().source
+    parser.add_argument("--previous", type=Path, help="Read-only comparison with another unified A1 run")
+    args = parser.parse_args()
+    source = args.source
     quality = read_json(source / "quality.json")
-    groups = audit(source, quality)
-    summary = summarize(groups)
+    runs = read_json(source / "metadata.json").get("runs_per_configuration", 21)
+    groups = audit(source, quality, runs)
+    summary = summarize(groups, runs)
     best = winners(summary)
     save_csv(source / "summary.csv", list(summary.values()))
+    official.write_json(source / "summary.json", list(summary.values()))
     audit_statistics(source, groups)
     save_csv(source / "comparison.csv", comparisons(summary))
     save_csv(source / "fastest.csv", best)
     tables(summary, best, source)
     audit_tables(source)
-    figures(summary, source / "figures")
+    figures(summary, source / "figures", runs)
     above = superlinear(summary, groups)
     columns = ["n", "variant", "p", "baseline", "kind", "efficiency", "round_median", "round_q1", "round_q3",
-               "rounds_above_one", "first_10_median", "final_11_median"]
+               "rounds_above_one", "first_half_median", "final_half_median"]
     run.bench.write_csv_rows(source / "superlinear.csv", columns, above)
-    readme(source, quality, summary, best, above)
+    readme(source, quality, summary, best, above, runs)
+    if args.previous:
+        compare_previous(source, summary, runs, args.previous)
     quality.update(status="OK", raw_log_reconciliation="PASS", independent_statistics="PASS",
                    exact_input_reference="PASS", report_csv_latex_reconciliation="PASS",
-                   efficiency_over_one=len(above))
+                   efficiency_over_one=len(above),
+                   report_script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
     official.write_json(source / "quality.json", quality)
 
 

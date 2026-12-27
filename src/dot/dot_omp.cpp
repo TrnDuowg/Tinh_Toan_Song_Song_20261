@@ -7,6 +7,7 @@
 #include "dot/dot_common.hpp"
 #include "dot/dot_variants.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -75,21 +76,21 @@ double kernel_slots(const double* pa, const double* pb, std::uint64_t n, int thr
 
 double kernel_reduction(const double* pa, const double* pb, std::uint64_t n, int /*threads*/) {
     double sum = 0.0;
-#pragma omp parallel default(none) shared(pa, pb, n) reduction(+ : sum)
+    const std::uint64_t block_size = dot::kBlockSize;
+    const std::uint64_t blocks = n / block_size + (n % block_size != 0);
+#pragma omp parallel default(none) shared(pa, pb, n, blocks, block_size) reduction(+ : sum)
     {
         dot::BlockTotal total;
-        double block = 0.0;
-        std::uint64_t remaining = dot::kBlockSize;
 #pragma omp for schedule(runtime) nowait
-        for (std::uint64_t i = 0ULL; i < n; ++i) {
-            block += pa[i] * pb[i];
-            if (--remaining == 0) {
-                total.add(block);
-                block = 0.0;
-                remaining = dot::kBlockSize;
+        for (std::uint64_t index = 0; index < blocks; ++index) {
+            const std::uint64_t first = index * block_size;
+            const std::uint64_t end = first + std::min(n - first, block_size);
+            double block = 0.0;
+            for (std::uint64_t i = first; i < end; ++i) {
+                block += pa[i] * pb[i];
             }
+            total.add(block);
         }
-        total.add(block);
         sum = total.value();
     }
     return sum;

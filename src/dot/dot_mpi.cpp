@@ -79,7 +79,6 @@ DotResult run_dot_mpi(const DotConfig& cfg, double& t_comm_ms) {
             b[i] = dot::gen_b(first + i);
         }
     }
-    MPI_Barrier(MPI_COMM_WORLD);
     const double init_ms = timer::elapsed_ms(init_start, timer::now());
 
     // Mọi rank phải biết lỗi cấp phát trước khi đi vào vòng MPI_Reduce.
@@ -101,7 +100,12 @@ DotResult run_dot_mpi(const DotConfig& cfg, double& t_comm_ms) {
             t_comm_ms += timer::elapsed_ms(comm_start, timer::now());
         }
     }
-    const double compute_ms = timer::elapsed_ms(compute_start, timer::now()) / cfg.reps;
+    const double compute_ms = timer::elapsed_ms(compute_start, timer::now());
+
+    // Reduce rank-local phase durations only after both timers have stopped.
+    const double local_times[] = {init_ms, compute_ms};
+    double max_times[2] = {};
+    MPI_Reduce(local_times, max_times, 2, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
 
     const std::uint64_t local_peak = memory::get_peak_rss_bytes();
     std::uint64_t total_peak = 0;
@@ -109,8 +113,10 @@ DotResult run_dot_mpi(const DotConfig& cfg, double& t_comm_ms) {
 
     if (rank == 0) {
         result.value = value;
-        result.t_init_ms = init_ms;
-        result.t_compute_ms = compute_ms;
+        result.t_init_ms = max_times[0];
+        // Includes the result reductions. Rank 0's Reduce time is reported
+        // separately for diagnosis and is already inside this interval.
+        result.t_compute_ms = max_times[1] / cfg.reps;
         result.peak_rss_bytes = total_peak;
         t_comm_ms /= cfg.reps;
         dot::finalize_timings(result, cfg.n);

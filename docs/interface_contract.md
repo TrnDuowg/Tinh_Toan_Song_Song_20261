@@ -102,8 +102,9 @@ Quy tắc thực thi và kiểm tra theo đúng thứ tự:
 - Dùng duy nhất `std::chrono::steady_clock`, quy đổi sang mili-giây `double` (`std::chrono::duration<double, std::milli>`). Cấm dùng `std::clock()`.
 - **Bài A1 (`dot`):**
   - `t_io_ms = 0.0`.
-  - `t_init_ms`: Thời gian cấp phát và điền giá trị cho `a`, `b`. Với `seq` và `seq_simd`, khởi tạo tuần tự; với `omp_*`, khởi tạo song song theo đúng `threads` và `schedule` (`first-touch`); với `mpi`, mỗi rank `r` chỉ cấp phát và điền dải cục bộ `[start_r, end_r)` cân bằng (`N/p` phần tử, dư chia cho `N % p` rank đầu) nằm giữa hai mốc `MPI_Barrier` (rank `0` đo tổng thời gian pha khởi tạo).
-  - `t_compute_ms`: Trung bình trên 1 lượt thực thi phép tính tích vô hướng (`elapsed_total_compute_ms / reps`). Riêng `mpi`: sau `MPI_Barrier`, mỗi lượt gồm tính tổng cục bộ trên từng rank và gọi `MPI_Reduce(..., MPI_SUM, 0, MPI_COMM_WORLD)`.
+  - `t_init_ms`: Thời gian cấp phát và điền giá trị cho `a`, `b`. Với `seq` và `seq_simd`, khởi tạo tuần tự. Với `omp_*`, khởi tạo song song theo `threads` và `schedule` (`first-touch`). Với `mpi`, mỗi rank cấp phát và điền dải cục bộ cân bằng sau barrier đầu pha. Lấy thời gian lớn nhất giữa các rank. Barrier và kiểm tra lỗi cấp phát nằm ngoài vùng đo.
+  - `t_compute_ms`: Trung bình trên một lần lặp tích vô hướng. Với `mpi`, mỗi rank đo toàn bộ vòng lặp sau barrier đầu pha, gồm tính cục bộ và `MPI_Reduce(..., MPI_SUM, 0, MPI_COMM_WORLD)` mỗi lần lặp. Lấy thời gian lớn nhất giữa các rank rồi chia cho `reps`. Phép `MPI_Reduce` với `MPI_MAX` tổng hợp thời gian hai pha sau khi cả hai timer đã dừng.
+  - `t_comm_ms` của A1 MPI: trung bình thời gian rank 0 ở trong phép `MPI_Reduce` cộng kết quả, gồm thời gian chờ nếu có. Khoản này đã nằm trong `t_compute_ms`.
   - `t_total_ms = t_init_ms + t_compute_ms`.
 - **Bài A2 (`kmeans`):**
   - `t_io_ms`: Thời gian gọi `bin_io::load_matrix` (với `mpi`, chỉ rank `0` đọc tệp `.bin`).
@@ -272,7 +273,7 @@ Các tệp thực thi biên dịch vào `bin/<target>/`: `dot_cli`, `kmeans_cli`
 | `--n` | uint64 | Mặc định `1000000` | Độ dài vector `N` (`N >= 0`) |
 | `--threads` | int | Mặc định `1` | Số luồng OpenMP (`seq`/`seq_simd` bắt buộc `1`; `mpi` lấy từ `MPI_Comm_size`, nếu truyền khác `1` và khác `comm_size` trả mã `2`) |
 | `--schedule` | string | Mặc định `static` | `static` \| `dynamic` \| `guided` (bỏ qua trên `mpi`, xuất `"mpi"` ở JSON/CSV) |
-| `--chunk` | int | Mặc định `0` | Kích thước chunk (`>= 0`) |
+| `--chunk` | int | Mặc định `0` | Kích thước chunk (`>= 0`). Với kernel `omp_reduction`, một đơn vị lịch là một khối 4096 phần tử (khối cuối có thể ngắn hơn). Pha khởi tạo và hai kernel OpenMP còn lại vẫn lập lịch theo từng phần tử. |
 | `--reps` | uint32 | Mặc định `1` | Số lần lặp tính nội tại để lấy trung bình `t_compute_ms` (`>= 1`) |
 | `--verify` | 0\|1 | Mặc định `1` | `1` = kiểm chứng Kahan `long double`; `0` = bỏ qua bước kiểm chứng |
 | `--json` | flag | Mặc định tắt | In 1 đối tượng JSON duy nhất ra `stdout` (rank `0` với MPI) |

@@ -21,23 +21,23 @@ from summarize_a1 import VARIANTS
 
 ROOT = official.ROOT
 SIZES, WORKERS = extended.SIZES, extended.WORKERS
-RUNS, SEED = 21, 20261226
+RUNS, SEED = 7, 20261226
 BUILD = [*extended.BUILD, "bin/seq_simd/dot_cli.exe"]
 COLUMNS = [*extended.RAW_COLUMNS, "round_position"]
 
 
-def matrix():
+def matrix(runs=RUNS):
     return [
         bench.BenchCase("A1-Dot", "A1", variant, threads=p, n=n, verify=1,
-                        reps=10 if n == SIZES[0] else 1, warmup=1, runs=RUNS)
+                        reps=10 if n == SIZES[0] else 1, warmup=1, runs=runs)
         for n in SIZES for variant in VARIANTS
         for p in ((1,) if variant in ("seq", "seq_simd") else WORKERS)
     ]
 
 
-def schedule(cases):
+def schedule(cases, runs=RUNS):
     rng = random.Random(SEED)
-    return [rng.sample(cases, len(cases)) for _ in range(RUNS + 1)]
+    return [rng.sample(cases, len(cases)) for _ in range(runs + 1)]
 
 
 def runtime_env():
@@ -121,16 +121,26 @@ def run(out, args):
             meta["clock_probe"] = probe_clock(work, env)
             (logs / "openmp_team.cpp").write_bytes((work / "openmp_team.cpp").read_bytes())
             (logs / "clock.cpp").write_bytes((work / "clock.cpp").read_bytes())
-        meta.update(order_seed=SEED, order_algorithm="independent shuffle of all configurations per round",
+        meta.update(runs_per_configuration=RUNS, order_seed=SEED,
+                    order_algorithm="independent shuffle of all configurations per round",
                     launcher_cpu_affinity=psutil.Process().cpu_affinity(),
                     memory_budget="16*N bytes for both vectors plus 800 MB of available RAM",
                     memory_check="available physical RAM before each invocation",
                     power_status=psutil.sensors_battery()._asdict(),
                     git_head=official.read_command("git", "rev-parse", "HEAD"),
+                    a1_source_sha256={str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
+                                      for path in sorted((ROOT / "src" / "dot").iterdir()) if path.is_file()},
                     harness_sha256={str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
                                     for path in sorted((ROOT / "scripts").glob("*a1*.py"))})
         meta["timing"]["wall"] = "Subprocess invocation through return, including verification and output capture"
-        meta["timing"]["compute"] += "; MPI timer is on rank 0"
+        meta["timing"]["compute"] = (
+            "Mean over reps; MPI takes the longest rank-local full compute interval divided by reps. "
+            "This includes the MPI_SUM reductions, and excludes the starting barrier and timing reductions."
+        )
+        meta["timing"]["init"] = (
+            "Allocation and input generation; MPI takes the maximum rank-local duration. "
+            "Barriers and the allocation check are outside the measured phase."
+        )
         official.write_json(out / "metadata.json", meta)
         min_ticks = float("inf")
         max_error = 0.0
@@ -199,7 +209,7 @@ def main():
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--pilot-only", action="store_true")
     args = parser.parse_args()
-    prefix = "a1_final_unified_dry" if args.dry_run else "a1_final_unified"
+    prefix = "a1_final_7runs_dry" if args.dry_run else "a1_final_7runs"
     out = ROOT / "results" / f"{prefix}_{datetime.now():%Y%m%d_%H%M%S_%f}"
     out.mkdir()
     print(out, flush=True)

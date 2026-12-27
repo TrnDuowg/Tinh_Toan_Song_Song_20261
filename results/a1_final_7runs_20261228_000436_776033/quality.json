@@ -1,0 +1,47 @@
+{
+  "status": "OK",
+  "started_at_utc": "2026-12-27T17:04:36Z",
+  "pilot": 102,
+  "warmups": 102,
+  "measured": 714,
+  "configurations": 102,
+  "rel_error_limit": 1e-11,
+  "min_pilot_compute_clock_steps": 14029.0,
+  "references": {
+    "100000000": 114520419.303168,
+    "1000000": 1145104.305088,
+    "10000000": 11451951.294848
+  },
+  "elapsed_seconds": 233.00855189999993,
+  "finished_at_utc": "2026-12-27T17:08:29Z",
+  "memory_after": {
+    "total": 16788987904,
+    "available": 7508623360,
+    "percent": 55.3,
+    "used": 9280364544,
+    "free": 7508623360
+  },
+  "max_rel_error": 1.4574098901080126e-15,
+  "raw_log_reconciliation": "PASS",
+  "independent_statistics": "PASS",
+  "exact_input_reference": "PASS",
+  "report_csv_latex_reconciliation": "PASS",
+  "efficiency_over_one": 6,
+  "report_script_sha256": "4e30782584c6f6ea6f53a79ffaf2ee3ca128eafadadc030c25a63d8f6f8e54ee",
+  "verification": {
+    "dot_tests": "PASS (release and debug)",
+    "mpi_tests": "PASS (both binaries at 1, 2, 4 ranks)",
+    "mpi_timer_probe": "PASS (5 cases including 2 controlled rank-1 delays)",
+    "python_plot_regression": "PASS (22 tests)",
+    "latex_compile": "PASS (5 pages, no overflow or missing glyphs)",
+    "figures": "PASS (5 vector PDF and 5 PNG at 300 DPI, visual review complete)",
+    "git_diff_check": "PASS",
+    "source_sha256": "PASS",
+    "raw_count": "PASS",
+    "previous_read_only_audit": "PASS"
+  },
+  "compute_tukey_flags": {
+    "high": 37,
+    "low": 2
+  }
+}

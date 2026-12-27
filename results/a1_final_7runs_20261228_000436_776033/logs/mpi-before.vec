@@ -1,0 +1,206 @@
+src/dot/dot_common.hpp:48:36: missed: couldn't vectorize loop
+src/dot/dot_common.hpp:50:27: missed: not vectorized: unsupported use in stmt.
+src/dot/dot_mpi.cpp:95:37: missed: couldn't vectorize loop
+src/dot/dot_mpi.cpp:95:37: missed: not vectorized: Infinite loop detected.
+src/dot/dot_mpi.cpp:33:41: missed: couldn't vectorize loop
+src/dot/dot_mpi.cpp:33:41: missed: not vectorized: unsupported control flow in loop.
+src/dot/dot_mpi.cpp:36:41: optimized: loop vectorized using 32 byte vectors and unroll factor 4
+src/dot/dot_mpi.cpp:36:41: optimized: epilogue loop vectorized using 16 byte vectors and unroll factor 2
+src/dot/dot_mpi.cpp:77:37: missed: couldn't vectorize loop
+src/dot/dot_mpi.cpp:78:18: missed: not vectorized: no vectype for stmt: *_140 = _146;
+ scalar_type: double
+src/dot/dot_mpi.cpp:47:11: note: vectorized 1 loops in function.
+src/dot/dot_mpi.cpp:47:11: missed: splitting region at control altering definition _82 = operator new [] (iftmp.7_80);
+src/dot/dot_mpi.cpp:51:18: missed: statement clobbers memory: MPI_Comm_rank (1140850688, &rank);
+src/dot/dot_mpi.cpp:52:18: missed: statement clobbers memory: MPI_Comm_size (1140850688, &comm_size);
+src/dot/dot_mpi.cpp:18:14: missed: statement clobbers memory: MPI_Bcast (&settings, 3, 1275070522, 0, 1140850688);
+src/dot/dot_mpi.cpp:25:18: missed: statement clobbers memory: MPI_Allreduce (&invalid, &any_invalid, 1, 1275069445, 1476395009, 1140850688);
+src/dot/dot_mpi.cpp:66:16: missed: not vectorized: statement can throw an exception: MPI_Barrier (1140850688);
+src/common/timer.hpp:12:22: missed: statement clobbers memory: D.208709 = std::chrono::_V2::steady_clock::now ();
+src/dot/dot_mpi.cpp:47:11: missed: not vectorized: more than one data ref in stmt: init_start = D.208709;
+src/dot/dot_mpi.cpp:70:39: missed: not vectorized: statement can throw an exception: __cxa_throw_bad_array_new_length ();
+src/dot/dot_mpi.cpp:70:39: missed: not vectorized: statement can throw an exception: _82 = operator new [] (iftmp.7_80);
+src/dot/dot_mpi.cpp:61:15: note: ***** Analysis succeeded with vector mode V4DF
+src/dot/dot_mpi.cpp:61:15: note: SLPing BB part
+src/dot/dot_mpi.cpp:17:74: note: Costing subgraph: 
+src/dot/dot_mpi.cpp:17:74: note: node 00000000252b42b8 (max_nunits=2, refcnt=1) vector(2) long long unsigned int
+src/dot/dot_mpi.cpp:17:74: note: op template: settings[0] = _219;
+src/dot/dot_mpi.cpp:17:74: note: 	stmt 0 settings[0] = _219;
+src/dot/dot_mpi.cpp:17:74: note: 	stmt 1 settings[1] = _221;
+src/dot/dot_mpi.cpp:17:74: note: 	children 00000000252b43f8
+src/dot/dot_mpi.cpp:17:74: note: node (external) 00000000252b43f8 (max_nunits=1, refcnt=1) vector(2) long long unsigned int
+src/dot/dot_mpi.cpp:17:74: note: 	{ _219, _221 }
+src/dot/dot_mpi.cpp:17:74: note: Cost model analysis: 
+src/dot/dot_mpi.cpp:17:74: note: Cost model analysis for part in loop 0:
+  Vector cost: 32
+  Scalar cost: 32
+src/dot/dot_mpi.cpp:61:15: note: Costing subgraph: 
+src/dot/dot_mpi.cpp:61:15: note: node 00000000252b4498 (max_nunits=4, refcnt=1) vector(4) double
+src/dot/dot_mpi.cpp:61:15: note: op template: <retval>.value = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 0 <retval>.value = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 1 <retval>.ref_value = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 2 <retval>.rel_error = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 3 <retval>.t_io_ms = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 4 <retval>.t_init_ms = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 5 <retval>.t_compute_ms = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 6 <retval>.t_total_ms = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 7 <retval>.bandwidth_gbps = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	children 00000000252b4538
+src/dot/dot_mpi.cpp:61:15: note: node (constant) 00000000252b4538 (max_nunits=1, refcnt=1) vector(4) double
+src/dot/dot_mpi.cpp:61:15: note: 	{ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 }
+src/dot/dot_mpi.cpp:61:15: note: Cost model analysis: 
+src/dot/dot_mpi.cpp:61:15: note: Cost model analysis for part in loop 0:
+  Vector cost: 60
+  Scalar cost: 128
+src/dot/dot_mpi.cpp:61:15: note: Basic block will be vectorized using SLP
+src/dot/dot_mpi.cpp:17:74: optimized: basic block part vectorized using 16 byte vectors
+src/dot/dot_mpi.cpp:17:74: note: Vectorizing SLP tree:
+src/dot/dot_mpi.cpp:17:74: note: node 00000000252b42b8 (max_nunits=2, refcnt=1) vector(2) long long unsigned int
+src/dot/dot_mpi.cpp:17:74: note: op template: settings[0] = _219;
+src/dot/dot_mpi.cpp:17:74: note: 	stmt 0 settings[0] = _219;
+src/dot/dot_mpi.cpp:17:74: note: 	stmt 1 settings[1] = _221;
+src/dot/dot_mpi.cpp:17:74: note: 	children 00000000252b43f8
+src/dot/dot_mpi.cpp:17:74: note: node (external) 00000000252b43f8 (max_nunits=1, refcnt=1) vector(2) long long unsigned int
+src/dot/dot_mpi.cpp:17:74: note: 	{ _219, _221 }
+src/dot/dot_mpi.cpp:17:74: note: ------>vectorizing SLP node starting from: settings[0] = _219;
+src/dot/dot_mpi.cpp:17:74: note: transform store.
+src/dot/dot_mpi.cpp:17:74: note: create vector_type-pointer variable to type: vector(2) long long unsigned int  vectorizing a pointer ref: settings[0]
+src/dot/dot_mpi.cpp:17:74: note: created &settings[0]
+src/dot/dot_mpi.cpp:17:74: note: add new stmt: MEM <vector(2) long long unsigned int> [(long long unsigned int *)&settings] = _378;
+src/dot/dot_mpi.cpp:17:74: note: vectorizing stmts using SLP.
+src/dot/dot_mpi.cpp:61:15: optimized: basic block part vectorized using 32 byte vectors
+src/dot/dot_mpi.cpp:61:15: note: Vectorizing SLP tree:
+src/dot/dot_mpi.cpp:61:15: note: node 00000000252b4498 (max_nunits=4, refcnt=1) vector(4) double
+src/dot/dot_mpi.cpp:61:15: note: op template: <retval>.value = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 0 <retval>.value = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 1 <retval>.ref_value = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 2 <retval>.rel_error = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 3 <retval>.t_io_ms = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 4 <retval>.t_init_ms = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 5 <retval>.t_compute_ms = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 6 <retval>.t_total_ms = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	stmt 7 <retval>.bandwidth_gbps = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: 	children 00000000252b4538
+src/dot/dot_mpi.cpp:61:15: note: node (constant) 00000000252b4538 (max_nunits=1, refcnt=1) vector(4) double
+src/dot/dot_mpi.cpp:61:15: note: 	{ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 }
+src/dot/dot_mpi.cpp:61:15: note: ------>vectorizing SLP node starting from: <retval>.value = 0.0;
+src/dot/dot_mpi.cpp:61:15: note: transform store.
+src/dot/dot_mpi.cpp:61:15: note: create vector_type-pointer variable to type: vector(4) double  vectorizing a pointer ref: <retval>.value
+src/dot/dot_mpi.cpp:61:15: note: created &<retval>
+src/dot/dot_mpi.cpp:61:15: note: add new stmt: MEM <vector(4) double> [(double *)&<retval>] = { 0.0, 0.0, 0.0, 0.0 };
+src/dot/dot_mpi.cpp:61:15: note: add new stmt: MEM <vector(4) double> [(double *)&<retval> + 32B] = { 0.0, 0.0, 0.0, 0.0 };
+src/dot/dot_mpi.cpp:61:15: note: vectorizing stmts using SLP.
+src/dot/dot_mpi.cpp:61:15: note: ***** The result for vector mode V32QI would be the same
+src/dot/dot_mpi.cpp:61:15: missed: splitting region at control altering definition _84 = operator new [] (iftmp.7_80);
+src/dot/dot_mpi.cpp:71:39: missed: not vectorized: statement can throw an exception: _84 = operator new [] (iftmp.7_80);
+src/dot/dot_mpi.cpp:71:39: note: ***** Analysis failed with vector mode VOID
+src/dot/dot_mpi.cpp:71:39: missed: splitting region at dominance boundary bb60
+src/dot/dot_mpi.cpp:71:39: note: ***** Analysis failed with vector mode VOID
+src/dot/dot_mpi.cpp:71:39: missed: splitting region at dominance boundary bb61
+src/dot/dot_mpi.cpp:71:39: note: ***** Analysis failed with vector mode VOID
+src/dot/dot_mpi.cpp:71:39: missed: splitting region at dominance boundary bb20
+src/dot/dot_mpi.cpp:73:7: missed: statement clobbers memory: _115 = __builtin_eh_filter (4);
+src/dot/dot_mpi.cpp:47:11: missed: not vectorized: statement can throw an exception: resx 4
+src/dot/dot_mpi.cpp:73:34: missed: statement clobbers memory: _9 = __builtin_eh_pointer (4);
+src/dot/dot_mpi.cpp:73:34: missed: statement clobbers memory: __cxa_begin_catch (_9);
+src/dot/dot_mpi.cpp:75:5: missed: statement clobbers memory: __cxa_end_catch ();
+src/dot/dot_mpi.cpp:75:5: note: ***** Analysis failed with vector mode V8SI
+src/dot/dot_mpi.cpp:75:5: note: ***** Skipping vector mode V32QI, which would repeat the analysis for V8SI
+src/dot/dot_mpi.cpp:75:5: missed: splitting region at dominance boundary bb22
+src/dot/dot_mpi.cpp:78:30: note: ***** Analysis failed with vector mode V8SI
+src/dot/dot_mpi.cpp:78:30: note: ***** The result for vector mode V32QI would be the same
+src/dot/dot_mpi.cpp:78:30: note: ***** Re-trying analysis with vector mode V16QI
+src/dot/dot_mpi.cpp:78:30: note: ***** Analysis failed with vector mode V16QI
+src/dot/dot_mpi.cpp:78:30: note: ***** Re-trying analysis with vector mode V8QI
+src/dot/dot_mpi.cpp:78:30: note: ***** Analysis failed with vector mode V8QI
+src/dot/dot_mpi.cpp:78:30: note: ***** Re-trying analysis with vector mode V4QI
+src/dot/dot_mpi.cpp:78:30: note: ***** Analysis failed with vector mode V4QI
+src/dot/dot_mpi.cpp:78:30: missed: splitting region at dominance boundary bb65
+src/dot/dot_mpi.cpp:82:16: missed: not vectorized: statement can throw an exception: MPI_Barrier (1140850688);
+src/common/timer.hpp:12:22: missed: statement clobbers memory: D.208735 = std::chrono::_V2::steady_clock::now ();
+src/dot/dot_mpi.cpp:87:18: missed: not vectorized: statement can throw an exception: MPI_Allreduce (&allocation_failed, &any_allocation_failed, 1, 1275069445, 1476395009, 1140850688);
+src/dot/dot_mpi.cpp:93:16: missed: not vectorized: statement can throw an exception: MPI_Barrier (1140850688);
+src/common/timer.hpp:12:22: missed: statement clobbers memory: D.208737 = std::chrono::_V2::steady_clock::now ();
+src/dot/dot_mpi.cpp:47:11: missed: not vectorized: more than one data ref in stmt: compute_start = D.208737;
+src/dot/dot_mpi.cpp:96:9: missed: statement clobbers memory: __asm__ __volatile__("" :  :  : "memory");
+src/common/timer.hpp:12:22: missed: statement clobbers memory: D.208755 = std::chrono::_V2::steady_clock::now ();
+src/dot/dot_mpi.cpp:99:19: missed: not vectorized: statement can throw an exception: MPI_Reduce (&local_value, &value, 1, 1275070475, 1476395011, 0, 1140850688);
+src/common/timer.hpp:12:22: missed: statement clobbers memory: D.208765 = std::chrono::_V2::steady_clock::now ();
+src/common/timer.hpp:12:22: missed: statement clobbers memory: D.208775 = std::chrono::_V2::steady_clock::now ();
+src/common/memory.hpp:27:29: missed: statement clobbers memory: _238 = GetCurrentProcess ();
+src/common/memory.hpp:27:29: missed: statement clobbers memory: _239 = K32GetProcessMemoryInfo (_238, &pmc, 72);
+src/dot/dot_mpi.cpp:108:15: missed: not vectorized: statement can throw an exception: MPI_Reduce (&local_peak, &total_peak, 1, 1275070522, 1476395011, 0, 1140850688);
+C:/msys64/ucrt64/include/c++/16.2.0/bits/unique_ptr.h:133:4: missed: statement clobbers memory: operator delete [] (b_39);
+C:/msys64/ucrt64/include/c++/16.2.0/bits/unique_ptr.h:133:4: missed: statement clobbers memory: operator delete [] (a_164);
+src/dot/dot_mpi.cpp:89:30: missed: statement clobbers memory: _133 = __cxa_allocate_exception (8);
+src/dot/dot_mpi.cpp:89:30: missed: not vectorized: statement can throw an exception: __cxa_throw (_133, &_ZTISt9bad_alloc, __dt_comp );
+src/dot/dot_common.hpp:78:17: note: ***** Analysis succeeded with vector mode V4DI
+src/dot/dot_common.hpp:78:17: note: SLPing BB part
+src/dot/dot_mpi.cpp:112:26: note: Costing subgraph: 
+src/dot/dot_mpi.cpp:112:26: note: node 00000000252b4538 (max_nunits=2, refcnt=1) vector(2) double
+src/dot/dot_mpi.cpp:112:26: note: op template: <retval>.t_init_ms = _149;
+src/dot/dot_mpi.cpp:112:26: note: 	stmt 0 <retval>.t_init_ms = _149;
+src/dot/dot_mpi.cpp:112:26: note: 	stmt 1 <retval>.t_compute_ms = compute_ms_102;
+src/dot/dot_mpi.cpp:112:26: note: 	children 00000000252b4358
+src/dot/dot_mpi.cpp:112:26: note: node (external) 00000000252b4358 (max_nunits=1, refcnt=1) vector(2) double
+src/dot/dot_mpi.cpp:112:26: note: 	{ _149, compute_ms_102 }
+src/dot/dot_mpi.cpp:112:26: note: Cost model analysis: 
+src/dot/dot_mpi.cpp:112:26: note: Cost model analysis for part in loop 0:
+  Vector cost: 20
+  Scalar cost: 32
+src/dot/dot_common.hpp:78:17: note: Costing subgraph: 
+src/dot/dot_common.hpp:78:17: note: node 00000000252b4218 (max_nunits=2, refcnt=1) vector(2) double
+src/dot/dot_common.hpp:78:17: note: op template: <retval>.ref_value = prephitmp_424;
+src/dot/dot_common.hpp:78:17: note: 	stmt 0 <retval>.ref_value = prephitmp_424;
+src/dot/dot_common.hpp:78:17: note: 	stmt 1 <retval>.rel_error = _191;
+src/dot/dot_common.hpp:78:17: note: 	children 00000000252b4678
+src/dot/dot_common.hpp:78:17: note: node (external) 00000000252b4678 (max_nunits=1, refcnt=1) vector(2) double
+src/dot/dot_common.hpp:78:17: note: 	{ prephitmp_424, _191 }
+src/dot/dot_common.hpp:78:17: note: Cost model analysis: 
+src/dot/dot_common.hpp:78:17: note: Cost model analysis for part in loop 0:
+  Vector cost: 20
+  Scalar cost: 32
+src/dot/dot_common.hpp:78:17: note: Basic block will be vectorized using SLP
+src/dot/dot_mpi.cpp:112:26: optimized: basic block part vectorized using 16 byte vectors
+src/dot/dot_mpi.cpp:112:26: note: Vectorizing SLP tree:
+src/dot/dot_mpi.cpp:112:26: note: node 00000000252b4538 (max_nunits=2, refcnt=1) vector(2) double
+src/dot/dot_mpi.cpp:112:26: note: op template: <retval>.t_init_ms = _149;
+src/dot/dot_mpi.cpp:112:26: note: 	stmt 0 <retval>.t_init_ms = _149;
+src/dot/dot_mpi.cpp:112:26: note: 	stmt 1 <retval>.t_compute_ms = compute_ms_102;
+src/dot/dot_mpi.cpp:112:26: note: 	children 00000000252b4358
+src/dot/dot_mpi.cpp:112:26: note: node (external) 00000000252b4358 (max_nunits=1, refcnt=1) vector(2) double
+src/dot/dot_mpi.cpp:112:26: note: 	{ _149, compute_ms_102 }
+src/dot/dot_mpi.cpp:112:26: note: ------>vectorizing SLP node starting from: <retval>.t_init_ms = _149;
+src/dot/dot_mpi.cpp:112:26: note: transform store.
+src/dot/dot_mpi.cpp:112:26: note: create vector_type-pointer variable to type: vector(2) double  vectorizing a pointer ref: <retval>.t_init_ms
+src/dot/dot_mpi.cpp:112:26: note: created &<retval>.t_init_ms
+src/dot/dot_mpi.cpp:112:26: note: add new stmt: MEM <vector(2) double> [(double *)&<retval> + 32B] = _338;
+src/dot/dot_mpi.cpp:112:26: note: vectorizing stmts using SLP.
+src/dot/dot_common.hpp:78:17: optimized: basic block part vectorized using 16 byte vectors
+src/dot/dot_common.hpp:78:17: note: Vectorizing SLP tree:
+src/dot/dot_common.hpp:78:17: note: node 00000000252b4218 (max_nunits=2, refcnt=1) vector(2) double
+src/dot/dot_common.hpp:78:17: note: op template: <retval>.ref_value = prephitmp_424;
+src/dot/dot_common.hpp:78:17: note: 	stmt 0 <retval>.ref_value = prephitmp_424;
+src/dot/dot_common.hpp:78:17: note: 	stmt 1 <retval>.rel_error = _191;
+src/dot/dot_common.hpp:78:17: note: 	children 00000000252b4678
+src/dot/dot_common.hpp:78:17: note: node (external) 00000000252b4678 (max_nunits=1, refcnt=1) vector(2) double
+src/dot/dot_common.hpp:78:17: note: 	{ prephitmp_424, _191 }
+src/dot/dot_common.hpp:78:17: note: ------>vectorizing SLP node starting from: <retval>.ref_value = prephitmp_424;
+src/dot/dot_common.hpp:78:17: note: transform store.
+src/dot/dot_common.hpp:78:17: note: create vector_type-pointer variable to type: vector(2) double  vectorizing a pointer ref: <retval>.ref_value
+src/dot/dot_common.hpp:78:17: note: created &<retval>.ref_value
+src/dot/dot_common.hpp:78:17: note: add new stmt: MEM <vector(2) double> [(double *)&<retval> + 8B] = _377;
+src/dot/dot_common.hpp:78:17: note: vectorizing stmts using SLP.
+src/dot/dot_common.hpp:78:17: note: ***** The result for vector mode V32QI would be the same
+src/dot/dot_common.hpp:78:17: missed: splitting region at dominance boundary bb66
+src/dot/dot_common.hpp:78:17: note: ***** Analysis failed with vector mode VOID
+src/dot/dot_common.hpp:78:17: missed: splitting region at dominance boundary bb9
+C:/msys64/ucrt64/include/c++/16.2.0/bits/unique_ptr.h:133:4: missed: statement clobbers memory: operator delete [] (b_13);
+src/dot/dot_mpi.cpp:47:11: missed: not vectorized: statement can throw an exception: resx 3
+C:/msys64/ucrt64/include/c++/16.2.0/bits/unique_ptr.h:133:4: missed: statement clobbers memory: operator delete [] (a_196);
+C:/msys64/ucrt64/include/c++/16.2.0/bits/unique_ptr.h:133:4: note: ***** Analysis failed with vector mode VOID
+src/dot/dot_mpi.cpp:27:96: missed: statement clobbers memory: _237 = __cxa_allocate_exception (16);
+src/dot/dot_mpi.cpp:27:96: missed: not vectorized: statement can throw an exception: std::invalid_argument::invalid_argument (_237, "Invalid or inconsistent A1 MPI configuration across ranks");
+src/dot/dot_mpi.cpp:27:96: missed: statement clobbers memory: __cxa_free_exception (_237);
+src/dot/dot_mpi.cpp:27:96: missed: statement clobbers memory: __cxa_throw (_237, &_ZTISt16invalid_argument, __dt_comp );
+src/dot/dot_mpi.cpp:27:96: note: ***** Analysis failed with vector mode VOID
