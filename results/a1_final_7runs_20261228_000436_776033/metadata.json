@@ -1,0 +1,177 @@
+{
+  "machine_id": "a1_i7_13620h",
+  "os": "Windows-11-10.0.26100-SP0",
+  "cpu_model": "13th Gen Intel(R) Core(TM) i7-13620H",
+  "physical_cores": 10,
+  "logical_threads": 16,
+  "ram_gb": 0.0,
+  "compiler": "g++ (Rev7, Built by MSYS2 project) 16.2.0",
+  "openmp_macro": "202111",
+  "flags_by_target": {
+    "seq": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -fno-tree-vectorize -DTARGET_SEQ",
+    "seq_simd": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp-simd -D_OPENMP_SIMD -DTARGET_SEQ_SIMD",
+    "omp": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -fopenmp -DTARGET_OMP",
+    "mpi": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O3 -march=native -DTARGET_MPI",
+    "debug": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O0 -g -D_GLIBCXX_DEBUG -fopenmp -DTARGET_DEBUG",
+    "asan": "-std=c++17 -Wall -Wextra -Werror -Isrc -MMD -MP -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fopenmp -DTARGET_ASAN"
+  },
+  "python_version": "3.13.15",
+  "git_commit": "aef237c-dirty",
+  "captured_at_utc": "2026-12-27T17:04:52Z",
+  "os_build": "10.0.26100.0",
+  "git_branch": "quynhanh",
+  "git_status_before": "M scripts/run_a1_final_unified.py\n M src/dot/dot_mpi.cpp\n M src/dot/dot_omp.cpp\n?? TTSS_20261_KMeans_Slide/\n?? results/a1_final_7runs_20261228_000436_776033/\n?? results/a1_t13_t38_dry_20261221_154326/",
+  "a1_output_source_diff": "",
+  "build_command": [
+    "mingw32-make",
+    "-B",
+    "bin/seq/dot_cli.exe",
+    "bin/omp/dot_cli.exe",
+    "bin/mpi/dot_mpi_cli.exe",
+    "bin/seq_simd/dot_cli.exe"
+  ],
+  "compiler_path": "C:\\msys64\\ucrt64\\bin\\g++.EXE",
+  "make_version": "GNU Make 4.4.1",
+  "mpiexec": "C:\\Program Files\\Microsoft MPI\\Bin\\mpiexec.EXE",
+  "mpi_runtime_version": "10.1.12498.52",
+  "mpi_affinity": "MS-MPI defaults",
+  "memory_before": {
+    "total": 16788987904,
+    "available": 7693828096,
+    "percent": 54.2,
+    "used": 9095159808,
+    "free": 7693828096
+  },
+  "disk_before": {
+    "total": 962410647552,
+    "used": 273349087232,
+    "free": 689061560320
+  },
+  "pagefile_before": {
+    "total": 20401094656,
+    "used": 876584959,
+    "free": 19524509697,
+    "percent": 4.3,
+    "sin": 0,
+    "sout": 0
+  },
+  "power_ac": true,
+  "power_scheme": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+  "binary_sha256": {
+    "bin\\mpi\\dot_mpi_cli.exe": "073654d76de444ba8336ac888fa5f0919ff9b7f8971352e9f44a0b2c01f4e439",
+    "bin\\omp\\dot_cli.exe": "4ecfe3a29436b98b0c942cb136198d6a8b85d8d8327c6e04acb47a855c137477",
+    "bin\\seq\\dot_cli.exe": "1bdeeb1f34b15d447ba7c77953ae926b82cd9877342f37c37966cdcac6ae432f",
+    "bin\\seq_simd\\dot_cli.exe": "a8d6d372798f887260988b14e6abf2af0934d035e25900a7c148d0123de0372c"
+  },
+  "omp_env_mode": "inherit",
+  "omp_proc_bind": "false",
+  "omp_places": null,
+  "gomp_cpu_affinity": null,
+  "openmp_probe": {
+    "teams": [
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        4,
+        4
+      ],
+      [
+        6,
+        6
+      ],
+      [
+        8,
+        8
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        12,
+        12
+      ],
+      [
+        16,
+        16
+      ]
+    ],
+    "runtime_display": "\nOPENMP DISPLAY ENVIRONMENT BEGIN\n  _OPENMP = '202111'\n  [host] OMP_DYNAMIC = 'FALSE'\n  [host] OMP_NESTED = 'FALSE'\n  [host] OMP_NUM_THREADS = '1'\n  [host] OMP_SCHEDULE = 'DYNAMIC'\n  [host] OMP_PROC_BIND = 'FALSE'\n  [host] OMP_PLACES = ''\n  [host] OMP_STACKSIZE = '0'\n  [host] OMP_WAIT_POLICY = 'PASSIVE'\n  [host] OMP_THREAD_LIMIT = '4294967295'\n  [host] OMP_MAX_ACTIVE_LEVELS = '1'\n  [host] OMP_NUM_TEAMS = '0'\n  [host] OMP_TEAMS_THREAD_LIMIT = '0'\n  [all] OMP_CANCELLATION = 'FALSE'\n  [all] OMP_DEFAULT_DEVICE = '0'\n  [all] OMP_MAX_TASK_PRIORITY = '0'\n  [all] OMP_DISPLAY_AFFINITY = 'FALSE'\n  [host] OMP_AFFINITY_FORMAT = 'level %L thread %i affinity %A'\n  [host] OMP_ALLOCATOR = 'omp_default_mem_alloc'\n  [all] OMP_TARGET_OFFLOAD = 'DEFAULT'\nOPENMP DISPLAY ENVIRONMENT END\n"
+  },
+  "runtime_env": {
+    "OMP_PROC_BIND": "false",
+    "TTSS_A1_FULL_PRECISION_JSON": "1"
+  },
+  "seed": null,
+  "generator": "Deterministic dot::gen_a(i) and dot::gen_b(i) in src/dot/dot_common.hpp",
+  "memory_budget": "16*N bytes for both vectors plus 800 MB of available RAM",
+  "timing": {
+    "compute": "Mean over reps; MPI takes the longest rank-local full compute interval divided by reps. This includes the MPI_SUM reductions, and excludes the starting barrier and timing reductions.",
+    "total": "One initialization + mean compute; verification and process startup excluded",
+    "comm": "Mean wall time inside MPI_Reduce on rank 0, including wait",
+    "wall": "Subprocess invocation through return, including verification and output capture",
+    "peak_rss": "MPI sums rank-local peaks (possibly at different instants); other variants use one process",
+    "init": "Allocation and input generation; MPI takes the maximum rank-local duration. Barriers and the allocation check are outside the measured phase."
+  },
+  "clock_probe": {
+    "clock": "std::chrono::steady_clock",
+    "observed_min_delta_ms": 0.0001,
+    "long_double_mantissa_bits": 64,
+    "wall_resolution_seconds": 1e-07
+  },
+  "runs_per_configuration": 7,
+  "order_seed": 20261226,
+  "order_algorithm": "independent shuffle of all configurations per round",
+  "launcher_cpu_affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "memory_check": "available physical RAM before each invocation",
+  "power_status": {
+    "percent": 34,
+    "secsleft": -2,
+    "power_plugged": true
+  },
+  "git_head": "aef237c831f61264b4a80e5bb9cc34563ec32b8e",
+  "a1_source_sha256": {
+    "src\\dot\\dot_cli_output.hpp": "a6cd40c85b39f6e6145f04f86f4ca951b78ba4fe41c6949b699f13268b56ce45",
+    "src\\dot\\dot_common.hpp": "1d4445d5b2b43b289719b100dcb412f3ce10d2986275c8c5c987806ac57c8b55",
+    "src\\dot\\dot_mpi.cpp": "cc7a56a290bb0aa4f6c1123033f4aa697bcf42dd96de9a23f435ec0ba4fea6e6",
+    "src\\dot\\dot_omp.cpp": "bf22b86d61188bbb837d7bf89aec566d5a4df00a7da10ae9a39c03a223224e2d",
+    "src\\dot\\dot_seq.cpp": "dc0ae26553151b654acaf3b25ceca3e037e6f2aa829deacbd572f982e5dd2b05",
+    "src\\dot\\dot_seq_simd.cpp": "8daf1bb59787533e5fae8824610b797a24658132961473ca859d06c487ebdb69",
+    "src\\dot\\dot_types.hpp": "c28c6826affb71ece9cf9e4276e7ac12d2a10a25542b0eee6569f979952d7241",
+    "src\\dot\\dot_variants.hpp": "c818aa129e93d38e88e934d200e0f4a6425fc9b1dbf21c9503c56024fdb29cc2",
+    "src\\dot\\main_dot.cpp": "9b858e6cf6fa047fb2ab2c99fd6f22202f2076d188cf516f587b2fed06e5774a",
+    "src\\dot\\main_dot_mpi.cpp": "4e84f30be5a089ea2ffb37be9e035464325af20e2e28ce69adcc1cd063693a73"
+  },
+  "harness_sha256": {
+    "scripts\\run_a1_final_unified.py": "192e302a26aad4334c9355314852b7362277e3f005c7c21d5f95aa8c57a7e4cd",
+    "scripts\\run_a1_mpi_extended.py": "a3ed7e5751140d7b90841481c520a56ccaea87fb0c015e7c231d7f8afda72de9",
+    "scripts\\run_a1_mpi_recheck.py": "dc7f0392ecad63b461dff3591bf7ab2b1ac9095430429a5d548edbd1408234a1",
+    "scripts\\run_a1_official.py": "ba40159842ecf8d8286847074bfb21851c0e063e0cb4f283fdbb2c6b222a7e88",
+    "scripts\\summarize_a1.py": "6b72c62e4425eb461555e22ef1a7c3f4b4a502f45beb75f9ba10c44719992442",
+    "scripts\\summarize_a1_final_unified.py": "3f9c17f385b9e73beffb361f3eecb6f2eeba26de25b17f7cfbcc70283dea04b5",
+    "scripts\\summarize_a1_mpi_extended.py": "90435fe77604cce75b14e21131c7f3c8ca2853b357dd2ad30cf72cbdbb83e674"
+  }
+}

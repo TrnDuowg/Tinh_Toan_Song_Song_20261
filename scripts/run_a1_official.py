@@ -97,6 +97,7 @@ def execute(case, env, run_idx, evidence, *, command=make_command, validate=vali
     try:
         result = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True,
                                 encoding="utf-8", errors="replace", timeout=TIMEOUT)
+        record["wall_seconds"] = time.perf_counter() - start
         record.update(stdout=result.stdout, stderr=result.stderr, returncode=result.returncode)
         if result.returncode:
             record["status"] = f"EXIT_{result.returncode}"
@@ -113,8 +114,8 @@ def execute(case, env, run_idx, evidence, *, command=make_command, validate=vali
                       stderr=(exc.stderr or b"").decode("utf-8", errors="replace"))
     except OSError as exc:
         record.update(status="LAUNCH_ERROR", reason=str(exc))
-    record.update(wall_seconds=time.perf_counter() - start,
-                  available_ram_after=psutil.virtual_memory().available)
+    record.setdefault("wall_seconds", time.perf_counter() - start)
+    record["available_ram_after"] = psutil.virtual_memory().available
     evidence.write(json.dumps(record, allow_nan=False) + "\n")
     evidence.flush()
     return record
