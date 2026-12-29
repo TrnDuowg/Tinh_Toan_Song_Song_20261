@@ -30,3 +30,14 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# LaTeX sources and build artifacts (never commit .tex to GitHub)
+*.tex
+*.aux
+*.lof
+*.lot
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+docs/report*/main.log
