@@ -3,7 +3,7 @@
 
 @spec docs/interface_contract.md (§6.2, §8)
 Usage: python scripts/plot_results.py
-       python scripts/plot_results.py --a1-dir results/a1_t13_t38_20261221_154342
+       python scripts/plot_results.py --a1-dir <a1-dir> --a1-output <out-dir>
 """
 
 from __future__ import annotations
@@ -886,7 +886,7 @@ def write_a1_tables(rows, out_dir):
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Plot the official A1 or A2 (E05-E16, E18) results from CSV files.")
     parser.add_argument("--a1-dir", type=Path, help="Official A1 directory containing raw, summary and quality.json")
-    parser.add_argument("--a1-output", type=Path, help="A1 output root (default: results/a1_t14)")
+    parser.add_argument("--a1-output", type=Path, help="A1 output root (required with --a1-dir)")
     parser.add_argument("--summary", type=Path, default=ROOT / "results/summary/a2_summary.csv")
     parser.add_argument("--raw", type=Path, default=ROOT / "results/raw/a2_kmeans_runs.csv")
     parser.add_argument("--sse-dir", type=Path, default=ROOT / "results/raw/sse")
@@ -895,7 +895,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.a1_dir is not None:
-        output = args.a1_output or ROOT / "results/a1_t14"
+        if args.a1_output is None:
+            parser.error("--a1-output is required with --a1-dir")
+        output = args.a1_output
         metadata, quality = a1.read_metadata(args.a1_dir)
         raw = load_rows(args.a1_dir / "raw/a1_dot_runs.csv")
         rows = a1.summarize(raw, metadata, quality)

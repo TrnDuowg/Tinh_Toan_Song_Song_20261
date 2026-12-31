@@ -21,25 +21,13 @@ Ghi nhận việc dùng công cụ AI trong bài tập lớn theo yêu cầu min
 - Công cụ/mô hình: Antigravity (Google DeepMind) + mô hình ngoài phản biện chéo
 - Mục đích: Phản biện thiết kế PCAM/OFAT và dựng khung repo ban đầu.
 - Prompt hoặc tóm tắt prompt: Đưa phương án PCAM và cấu trúc repo(đã được lập từ trước) để phản biện, sau đó gợi tạo 7 tệp khung.
-- Kết quả: Chốt kế hoạch OFAT, Sheet theo dõi và 7 tệp khung (`.gitignore`, `.gitattributes`, `README.md`, `THIRD_PARTY_NOTICES.md`, `AI_USAGE.md`, `CONTRIBUTIONS.md`, `requirements.txt`).
+- Kết quả: Chốt kế hoạch và Sheet theo dõi.
 - Phần đã sử dụng: Bố cục thư mục và bản nháp cấu hình ban đầu.
 - Chỉnh sửa của nhóm:tách nhánh qua Merge Commit và chốt dữ liệu đo bài K- Means.
 - Kiểm chứng: Rà cây thư mục và `.gitignore` (chặn dữ liệu lớn, `kaggle.json`, `.env*`, PDF; giữ `data/sample/*.bin`).
 - Commit/issue liên quan: `025cf37`
 
 ### D2
-- Thời gian: 2026-12-06
-- Người sử dụng: Dương
-- Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Dựng nhanh hướng dẫn đóng góp và mẫu PR .
-- Prompt hoặc tóm tắt prompt: Soạn mẫu PR.
-- Kết quả: Tạo `CONTRIBUTING.md`, `.github/pull_request_template.md`; cập nhật `CONTRIBUTIONS.md`, `AI_USAGE.md`.
-- Phần đã sử dụng: Khung checklist và bố cục hai tệp quy trình.
-- Chỉnh sửa của nhóm: Giữ Báo cáo và Slide là việc chung.
-- Kiểm chứng: `git status`, khớp checklist (`default(none)`, không `-ffast-math`, `make test`, `make asan`).
-- Commit/issue liên quan: `e92dca7`
-
-### D3
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
@@ -51,32 +39,7 @@ Ghi nhận việc dùng công cụ AI trong bài tập lớn theo yêu cầu min
 - Kiểm chứng: `g++ -fsyntax-only` exit `0`; `mpiexec.exe -n 4` thử các phép tập thể MPI trên Windows exit `0`.
 - Commit/issue liên quan: `ebeb1bb` (`218af1b` trên `main`)
 
-
-### D4
-- Thời gian: 2026-12-07
-- Người sử dụng: Dương
-- Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Gỡ xung đột merge `origin/quynhanh` vào `main` và tách mã nhật ký `D*`/`QA*`.
-- Prompt hoặc tóm tắt prompt: Nhờ giải thích các đoạn xung đột (`1057940`, `857fc84`) để chọn cách gộp an toàn.
-- Kết quả: Merge xong vào `main`; cập nhật `AI_USAGE.md`, `docs/interface_contract.md`, `docs/contributing_guide.md` và mẫu PR.
-- Phần đã sử dụng: Gợi ý gỡ xung đột và cách tách mã nhật ký theo thành viên.
-- Chỉnh sửa của nhóm: Giữ nguyên nội dung gốc, chỉ đổi mã và thêm thông tin MS-MPI vào mục cấu hình máy.
-- Kiểm chứng: Không còn conflict marker Git; Sheet đủ log B.1/B.2.
-- Commit/issue liên quan: Merge `origin/quynhanh` vào `main`
-
-### D5
-- Thời gian: 2026-12-07
-- Người sử dụng: Dương
-- Công cụ/mô hình: Antigravity (Google DeepMind)
-- Mục đích: Hướng dẫn về cách dựng `Makefile`, thư viện dùng chung `src/common/` và unit test.
-- Prompt hoặc tóm tắt prompt: Thảo luận và phản biện 6 target và giao diện `bin_io`, `timer`, `memory`, `cli`.
-- Kết quả: `Makefile`, `src/common/{bin_io,timer,memory,cli}.hpp`, `tests/test_common.cpp`, `tests/test_common_mpi.cpp` (LF).
-- Phần đã sử dụng: Khung `Makefile`, bộ header `src/common/` và 2 bộ test.
-- Chỉnh sửa của nhóm: Bắt underflow `--tol 1e-400` bằng `errno == ERANGE`, reset `schedule` ở nhánh MPI và thêm test.
-- Kiểm chứng: Win11 MSYS2: `seq`, `seq_simd`, `omp`, `mpi`, `debug`, `test` (4 target) và `test_mpi` (`ranks=2, 4`) PASS; `make -n asan` exit `0`.
-- Commit/issue liên quan: Nhánh `duong` merge `main`
-
-### D6
+### D3
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
@@ -88,42 +51,42 @@ Ghi nhận việc dùng công cụ AI trong bài tập lớn theo yêu cầu min
 - Kiểm chứng: Biên dịch cô lập `seq`/`seq_simd`/`mpi` exit `0`; `CR = 0`.
 - Commit/issue liên quan: Nhánh `duong`
 
-### D7
+### D4
 - Thời gian: 2026-12-09
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
 - Mục đích: Rà nhiễu phép đo trong script benchmark và chạy loạt đo số luồng, biến thể, phân bố dữ liệu.
-- Prompt hoặc tóm tắt prompt: Nhờ phản biện rủi ro rò biến `OMP_*`, cách chọn `p_opt` và phương án dự phòng timeout trước khi tự chạy đo (`1 nháp + 7 đo`).
-- Kết quả: Thu `288` dòng thô (`a2_kmeans_runs.csv`), `36/36` nhóm `OK` (`a2_summary.csv`).
+- Prompt hoặc tóm tắt prompt: Nhờ phản biện rủi ro rò biến `OMP_*`, cách chọn `p_opt` và phương án dự phòng timeout trước khi đo (`1 nháp + 7 đo`).
+- Kết quả: `a2_summary.csv`.
 - Phần đã sử dụng:(2 tập `1M` đều/lệch) và test đi kèm.
 - Chỉnh sửa của nhóm: Tách commit sạch trước khi đo, ưu tiên lõi vật lý nếu lệch `< 3%`, lọc khóa `max_iter` khi so sai số SSE và chặn `NaN`/`Infinity`.
-- Kiểm chứng:  `max(rel_sse_diff_seq) = 5.55e-14 < 1e-6`, `CR=0`; `py_compile`, `tests/test_kmeans_cli_and_bench.py` (`18/18`), `test` (`9/9`), `test_mpi` PASS.
+- Kiểm chứng:  `max(rel_sse_diff_seq) = 5.55e-14 < 1e-6`, `CR=0`; `tests/test_kmeans_cli_and_bench.py` (`18/18`), `test` (`9/9`), `test_mpi` PASS.
 - Commit/issue liên quan: Nhánh `duong` (`0ec608a`)
 
-### D8
+### D5
 - Thời gian: 2026-12-10
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
 - Mục đích: Gỡ lỗi Windows đẩy tiến trình nền sang E-core và chạy loạt đo mở rộng theo `N`, `D`, `K`.
-- Prompt hoặc tóm tắt prompt: Đưa hiện tượng bản tuần tự chậm bất thường (`+42%`) để AI cùng chẩn đoán; chốt cờ ưu tiên tiến trình rồi tự đo lại.
+- Prompt hoặc tóm tắt prompt: Đưa hiện tượng bản tuần tự chậm bất thường (`+42%`) để AI cùng chẩn đoán.
 - Kết quả: Giữ nguyên dữ liệu trước.
-- Phần đã sử dụng: Cập nhật `scripts/run_benchmarks.py` (`--append`, `--win-high-priority`), `scripts/gen_large_synthetic.py` (`D={8,32,64}`) và test.
+- Phần đã sử dụng: Cập nhật `scripts/run_benchmarks.py` và test.
 - Chỉnh sửa của nhóm: giảm mạnh dao động `seq_simd`/`seq`.
 - Kiểm chứng:`max(rel_sse_diff_seq) = 2.91e-14 < 1e-6`, `bin_sha256` khớp, `CR=0`; test Python và C++ PASS.
 - Commit/issue liên quan: Nhánh `duong` (`59f2eb7`, `cbe0dc9`)
 
 
 
-### D9
+### D6
 - Thời gian: 2026-12-10
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
 - Mục đích: Hỗ trợ cài đặt, gỡ lỗi đồng bộ và viết test cho K-means MPI.
 - Prompt hoặc tóm tắt prompt: Chốt thiết kế `MPI_Scatterv`/`Allreduce`/`Gatherv` và đồng bộ ngoại lệ 2 chặng, nhờ phản biện rủi ro.
-- Kết quả: Tạo `src/kmeans/kmeans_mpi.cpp`, `src/kmeans/main_kmeans_mpi.cpp`, `tests/test_mpi.cpp`; cập nhật `Makefile`, `kmeans_common.hpp`, `main_kmeans.cpp`, test Python.
-- Phần đã sử dụng: Bản thảo `run_kmeans_mpi`, guard RAII cho kiểu MPI/phiên MPI và khung test đa tiến trình.
+- Kết quả: Cập nhật `src/kmeans/kmeans_mpi.cpp`, `src/kmeans/main_kmeans_mpi.cpp`, `tests/test_mpi.cpp`.
+- Phần đã sử dụng: Bản thảo `run_kmeans_mpi`.
 - Chỉnh sửa của nhóm: Vá giải phóng kiểu MPI khi lỗi commit và thêm ca biên `K=0`, sai kích thước tâm, `tol` chưa hội tụ.
-- Kiểm chứng: Build sạch không cảnh báo; `test` (`9/9`), `test_mpi` (`ranks=1, 2, 4`), `tests/test_kmeans_cli_and_bench.py -v` (`19/19`) PASS; `CR=0`.
+- Kiểm chứng: `tests/test_kmeans_cli_and_bench.py -v` (`19/19`) PASS; `CR=0`.
 - Commit/issue liên quan: Nhánh `duong`
 
 
