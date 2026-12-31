@@ -27,7 +27,7 @@ Ghi nhận việc dùng công cụ AI trong bài tập lớn theo yêu cầu min
 - Kiểm chứng: Rà cây thư mục và `.gitignore` (chặn dữ liệu lớn, `kaggle.json`, `.env*`, PDF; giữ `data/sample/*.bin`).
 - Commit/issue liên quan: `025cf37`
 
-### D3
+### D2
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
@@ -39,7 +39,7 @@ Ghi nhận việc dùng công cụ AI trong bài tập lớn theo yêu cầu min
 - Kiểm chứng: `g++ -fsyntax-only` exit `0`; `mpiexec.exe -n 4` thử các phép tập thể MPI trên Windows exit `0`.
 - Commit/issue liên quan: `ebeb1bb` (`218af1b` trên `main`)
 
-### D4
+### D3
 - Thời gian: 2026-12-07
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
@@ -51,7 +51,7 @@ Ghi nhận việc dùng công cụ AI trong bài tập lớn theo yêu cầu min
 - Kiểm chứng: Biên dịch cô lập `seq`/`seq_simd`/`mpi` exit `0`; `CR = 0`.
 - Commit/issue liên quan: Nhánh `duong`
 
-### D5
+### D4
 - Thời gian: 2026-12-09
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
@@ -63,7 +63,7 @@ Ghi nhận việc dùng công cụ AI trong bài tập lớn theo yêu cầu min
 - Kiểm chứng:  `max(rel_sse_diff_seq) = 5.55e-14 < 1e-6`, `CR=0`; `tests/test_kmeans_cli_and_bench.py` (`18/18`), `test` (`9/9`), `test_mpi` PASS.
 - Commit/issue liên quan: Nhánh `duong` (`0ec608a`)
 
-### D6
+### D5
 - Thời gian: 2026-12-10
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
@@ -77,7 +77,7 @@ Ghi nhận việc dùng công cụ AI trong bài tập lớn theo yêu cầu min
 
 
 
-### D7
+### D6
 - Thời gian: 2026-12-10
 - Người sử dụng: Dương
 - Công cụ/mô hình: Antigravity (Google DeepMind)
