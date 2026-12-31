@@ -6,8 +6,8 @@ Dự án học phần Tính toán song song (kỳ 2026.1), viết bằng C++17 +
 - Bài A2: K-means song song (khởi tạo `Forgy` và `K-means++`, OpenMP `critical`, `atomic`, `thread_local`, `fused_padded_simd`, và `kmeans_mpi` dùng `MPI_Bcast` + `MPI_Allreduce`).
 
 ## Kết quả cuối cùng
-- Bài A1: [results/a1_final_7runs_20261228_000436_776033/](results/a1_final_7runs_20261228_000436_776033/) (`README.md`, `bao_cao_ra_soat.md`, `raw.csv`, `summary.csv`, `figures/`, `tables/`).
-- Bài A2: [results/summary/a2_tables.md](results/summary/a2_tables.md), [results/summary/a2_summary.csv](results/summary/a2_summary.csv), [results/raw/a2_kmeans_runs.csv](results/raw/a2_kmeans_runs.csv), [results/raw/sse/](results/raw/sse/) (140 CSV log hội tụ), [results/figures/](results/figures/) (13 PNG).
+- Bài A1: [results/a1/](results/a1/) (`raw.csv`, `summary.csv`, `summary.json`, `comparison.csv`, `fastest.csv`, `metadata.json`, `quality.json`, `figures/`, `tables/`).
+- Bài A2: [results/a2/summary/a2_tables.md](results/a2/summary/a2_tables.md), [results/a2/summary/a2_summary.csv](results/a2/summary/a2_summary.csv), [results/a2/raw/a2_kmeans_runs.csv](results/a2/raw/a2_kmeans_runs.csv), [results/a2/raw/sse/](results/a2/raw/sse/) (140 CSV log hội tụ), [results/a2/figures/](results/a2/figures/) (13 PNG).
 
 ## Môi trường đo chuẩn
 Hai bài đo trên hai máy Windows 11 MSYS2 UCRT64 riêng biệt (không gộp thời gian thô giữa hai CPU):
@@ -26,7 +26,7 @@ Hai bài đo trên hai máy Windows 11 MSYS2 UCRT64 riêng biệt (không gộp 
 │   ├── sample/    # Dữ liệu mẫu nhỏ (susy_sample.bin và 2 mẫu tổng hợp)
 │   ├── raw/       # Dữ liệu gốc tải từ Kaggle (không commit)
 │   └── processed/ # Dữ liệu .bin đã chuẩn hóa (không commit)
-├── results/       # Kết quả A1 cuối (a1_final_7runs_*) và A2 (raw, summary, figures)
+├── results/       # Kết quả cuối chia gọn thành a1/ và a2/ (figures, raw, summary)
 ├── scripts/       # Script chuẩn bị dữ liệu, chạy benchmark A1/A2 và vẽ biểu đồ
 ├── src/
 │   ├── common/    # Đọc/ghi .bin, timer (steady_clock), Peak RSS, CLI parser
@@ -65,7 +65,7 @@ python tests/test_kmeans_cli_and_bench.py
 - Vẽ lại biểu đồ và bảng A2 từ số liệu có sẵn (không cần đo lại):
 
 ```bash
-python scripts/plot_results.py   # xuất results/figures/a2_*.png và results/summary/a2_tables.md
+python scripts/plot_results.py   # xuất results/a2/figures/a2_*.png và results/a2/summary/a2_tables.md
 ```
 
 - Với A1, dùng `python scripts/plot_results.py --a1-dir <a1-dir> --a1-output <out-dir>`. Khi chạy lại đo A1 (`scripts/run_a1_final_unified.py`) trên Windows UCRT64 mà `libgomp` báo `Affinity not supported on this configuration`, đặt trước trong shell UCRT64 rồi truyền `--omp-env inherit`:

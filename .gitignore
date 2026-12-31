@@ -40,4 +40,5 @@ Thumbs.db
 *.fls
 *.fdb_latexmk
 *.synctex.gz
-docs/report*/main.log
+# Local docs (keep off GitHub)
+docs/
