@@ -887,11 +887,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Plot the official A1 or A2 (E05-E16, E18) results from CSV files.")
     parser.add_argument("--a1-dir", type=Path, help="Official A1 directory containing raw, summary and quality.json")
     parser.add_argument("--a1-output", type=Path, help="A1 output root (required with --a1-dir)")
-    parser.add_argument("--summary", type=Path, default=ROOT / "results/summary/a2_summary.csv")
-    parser.add_argument("--raw", type=Path, default=ROOT / "results/raw/a2_kmeans_runs.csv")
-    parser.add_argument("--sse-dir", type=Path, default=ROOT / "results/raw/sse")
-    parser.add_argument("--out-dir", type=Path, default=ROOT / "results/figures")
-    parser.add_argument("--tables", type=Path, default=ROOT / "results/summary/a2_tables.md")
+    parser.add_argument("--summary", type=Path, default=ROOT / "results/a2/summary/a2_summary.csv")
+    parser.add_argument("--raw", type=Path, default=ROOT / "results/a2/raw/a2_kmeans_runs.csv")
+    parser.add_argument("--sse-dir", type=Path, default=ROOT / "results/a2/raw/sse")
+    parser.add_argument("--out-dir", type=Path, default=ROOT / "results/a2/figures")
+    parser.add_argument("--tables", type=Path, default=ROOT / "results/a2/summary/a2_tables.md")
     args = parser.parse_args(argv)
 
     if args.a1_dir is not None:

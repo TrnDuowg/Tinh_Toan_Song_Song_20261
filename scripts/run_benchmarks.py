@@ -1359,7 +1359,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--exp", nargs="+", choices=ALL_EXP_IDS, default=None, help="Experiment IDs to run")
     p.add_argument("--suite", choices=["a1", "a2", "smoke"], default=None, help="Preset experiment suite")
     p.add_argument("--variants", nargs="+", default=None, help="Optional subset of variants to execute")
-    p.add_argument("--out-dir", default="results", help="Output base directory (default: results)")
+    p.add_argument("--out-dir", default="results/a2", help="Output base directory (default: results/a2)")
     p.add_argument("--runs", type=int, default=7, help="Measured runs per config (default: 7)")
     p.add_argument("--warmup", type=int, default=1, help="Warmup runs per config (default: 1)")
     p.add_argument("--timeout", type=float, default=120.0, help="Per-invocation timeout in seconds (default: 120)")

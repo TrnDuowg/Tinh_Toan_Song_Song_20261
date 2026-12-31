@@ -20,8 +20,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import plot_results as pr  # noqa: E402
 
-SUMMARY = pr.load_rows(ROOT / "results/summary/a2_summary.csv")
-RAW = pr.load_rows(ROOT / "results/raw/a2_kmeans_runs.csv")
+SUMMARY = pr.load_rows(ROOT / "results/a2/summary/a2_summary.csv")
+RAW = pr.load_rows(ROOT / "results/a2/raw/a2_kmeans_runs.csv")
 
 
 class TestData(unittest.TestCase):
@@ -97,7 +97,7 @@ class TestPerf(unittest.TestCase):
         self.assertIn("366.9", text)   # E18 mpi K=128 p=8, Peak RSS MiB
 
 
-SSE_DIR = ROOT / "results/raw/sse"
+SSE_DIR = ROOT / "results/a2/raw/sse"
 SSE_HEADER = "exp_id,variant,init_method,seed,run_idx,iter,sse\n"
 ALL_RUNS = {(m, s) for m in ("forgy", "kmeanspp") for s in range(42, 47)}
 
