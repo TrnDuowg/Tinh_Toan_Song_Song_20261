@@ -1,79 +1,80 @@
 # Bài tập lớn Tính toán song song (TTSS 20261)
 
-Dự án thực hiện theo yêu cầu học phần **Tính toán song song (kỳ 2026.1)**, sử dụng **C++17 + OpenMP** kèm **gói đối chiếu MPI tinh gọn (MS-MPI)** trên môi trường **Windows 11 (MSYS2 UCRT64 / MinGW-w64)**.
+Dự án học phần Tính toán song song (kỳ 2026.1), viết bằng C++17 + OpenMP kèm bản đối chiếu MPI (MS-MPI) trên Windows 11 (MSYS2 UCRT64 / MinGW-w64).
 
-- **Bài A1 (chung):** Tính tích vô hướng 2 vector (tuần tự, tuần tự SIMD, các phương án OpenMP: `false_sharing`, `padded`, `reduction`, và bản đối chiếu `dot_mpi` dùng `MPI_Reduce`).
-- **Bài A2 (Chủ đề 6):** K-means song song hóa bước gán cụm và cập nhật tâm; đối chiếu các phương án xử lý tranh chấp (`critical`, `atomic`, `thread_local`, `fused_padded_simd`), phương pháp khởi tạo (`Forgy` vs `K-means++`), chất lượng hội tụ (`SSE`), và bản đối chiếu `kmeans_mpi` (`MPI_Bcast` + `MPI_Allreduce`, đo tách `t_comm_ms` ở `K = 32` và `K = 128`).
+- Bài A1: tính tích vô hướng 2 vector (`seq`, `seq_simd`, OpenMP `false_sharing`, `padded`, `reduction`, và `dot_mpi` dùng `MPI_Reduce`).
+- Bài A2: K-means song song (khởi tạo `Forgy` và `K-means++`, OpenMP `critical`, `atomic`, `thread_local`, `fused_padded_simd`, và `kmeans_mpi` dùng `MPI_Bcast` + `MPI_Allreduce`).
 
-## Môi trường đo chuẩn (Golden Machines)
-Để tối ưu tiến độ, hai bài toán được đo độc lập trên hai máy chuẩn Windows 11 MSYS2 UCRT64 (không gộp/so sánh trực tiếp thời gian thô giữa hai CPU):
-- **Máy A1 — Quỳnh Anh (đo trọn Bài A1 `E01–E04` & `E17` MPI):**
-  - **CPU / RAM:** Intel Core `i7-13620H` (`10` lõi, `16` luồng), `15.64 GiB` (`1x16 GiB DDR5-5200 single-channel`), Windows 11 Build `26100`
-  - **Công cụ:** `g++ 16.2.0` (MSYS2 UCRT64) + `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1`, `Python 3.13.15`
-- **Máy A2 — Dương (đo trọn Bài A2 `E05–E16` & `E18` MPI):**
-  - **CPU / RAM:** `13th Gen Intel(R) Core(TM) i5-13420H` (`8` lõi vật lý, `12` luồng logic: `4 P-core + 4 E-core`), `15.73 GB` RAM, Windows 11 Home Build `26300`
-  - **Công cụ:** `g++ 16.2.0` (MSYS2 UCRT64, `mingw-w64-ucrt-x86_64-gcc`) + `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1`, `Python 3.14.3`
-- **Cờ biên dịch & MPI chung:**
-  - OpenMP: `-std=c++17 -O3 -march=native -Wall -Wextra -Werror -fopenmp` (không bật `-ffast-math`)
-  - MPI đối chiếu: `ucrt64/mingw-w64-ucrt-x86_64-msmpi 10.1.1-27` (`-lmsmpi`, không liên kết `-fopenmp`) + Microsoft MPI Runtime `10.1.12498.52` (`mpiexec`)
+## Kết quả cuối cùng
+- Bài A1: [results/a1_final_7runs_20261228_000436_776033/](results/a1_final_7runs_20261228_000436_776033/) (`README.md`, `bao_cao_ra_soat.md`, `raw.csv`, `summary.csv`, `figures/`, `tables/`).
+- Bài A2: [results/summary/a2_tables.md](results/summary/a2_tables.md), [results/summary/a2_summary.csv](results/summary/a2_summary.csv), [results/raw/a2_kmeans_runs.csv](results/raw/a2_kmeans_runs.csv), [results/raw/sse/](results/raw/sse/) (140 CSV log hội tụ), [results/figures/](results/figures/) (13 PNG).
 
+## Môi trường đo chuẩn
+Hai bài đo trên hai máy Windows 11 MSYS2 UCRT64 riêng biệt (không gộp thời gian thô giữa hai CPU):
+
+- Máy A1: Intel Core `i7-13620H` (10 lõi, 16 luồng), `15.64 GiB` RAM (DDR5-5200 single-channel), Windows 11 Build `26100`, `g++ 16.2.0`, `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1`, `Python 3.13.15`.
+- Máy A2: `13th Gen Intel(R) Core(TM) i5-13420H` (8 lõi, 12 luồng: 4 P-core + 4 E-core), `15.73 GB` RAM, Windows 11 Home Build `26300`, `g++ 16.2.0`, `libgomp 16.2.0-7` (`_OPENMP=202111`), `GNU Make 4.4.1`, `Python 3.14.3`.
+- Cờ biên dịch:
+  - OpenMP: `-std=c++17 -O3 -march=native -Wall -Wextra -Werror -fopenmp` (không bật `-ffast-math`).
+  - MPI: `mingw-w64-ucrt-x86_64-msmpi 10.1.1-27` (`-lmsmpi`, không liên kết `-fopenmp`) + Microsoft MPI Runtime `10.1.12498.52`.
 
 ## Cấu trúc thư mục
 ```text
 .
-├── docs/          # Đặc tả giao diện (.bin, CLI, CSV), thiết kế PCAM, báo cáo & slide
-├── src/
-│   ├── common/    # Timer (steady_clock), bin_io (24-byte header), Peak RSS, CLI parser
-│   ├── dot/       # Mã nguồn Bài A1 (tuần tự, SIMD, OpenMP, MPI đối chiếu)
-│   └── kmeans/    # Mã nguồn Bài A2 (khởi tạo, tuần tự, SIMD, OpenMP, MPI đối chiếu)
-├── tests/         # Bộ kiểm thử tính đúng đắn & biên (A1, A2, MPI)
+├── .github/       # Workflow CI (ASan/UBSan + OpenMPI trên Linux) và mẫu PR
 ├── data/
-│   ├── sample/    # Dữ liệu mẫu nhỏ (< 1 MB) phục vụ unit test (commit trong Git)
+│   ├── sample/    # Dữ liệu mẫu nhỏ (susy_sample.bin và 2 mẫu tổng hợp)
 │   ├── raw/       # Dữ liệu gốc tải từ Kaggle (không commit)
-│   └── processed/ # Dữ liệu .bin đã chuẩn hóa theo các mức N, D (không commit)
-├── scripts/       # Script tiền xử lý Kaggle, sinh dữ liệu dự phòng, benchmark & vẽ biểu đồ
-└── results/       # Kết quả CSV/JSON thô, bảng tổng hợp và biểu đồ sinh tự động
+│   └── processed/ # Dữ liệu .bin đã chuẩn hóa (không commit)
+├── docs/          # Hợp đồng giao diện, thiết kế PCAM, hướng dẫn đóng góp
+├── results/       # Kết quả A1 cuối (a1_final_7runs_*) và A2 (raw, summary, figures)
+├── scripts/       # Script chuẩn bị dữ liệu, chạy benchmark A1/A2 và vẽ biểu đồ
+├── src/
+│   ├── common/    # Đọc/ghi .bin, timer (steady_clock), Peak RSS, CLI parser
+│   ├── dot/       # Bài A1 (seq, seq_simd, OpenMP, MPI)
+│   └── kmeans/    # Bài A2 (khởi tạo, seq, seq_simd, OpenMP, MPI, log SSE)
+└── tests/         # Kiểm thử C++, MPI, CLI, benchmark và script vẽ biểu đồ
 ```
 
-## Bộ dữ liệu chính (Kaggle)
-- **Tên:** *Electric Motor Temperature* (`measures_v2.csv`, 1,330,000 dòng × 13 cột; bỏ cột `profile_id` còn 12 đặc trưng số thực liên tục).
-- **Nguồn:** https://www.kaggle.com/datasets/wkirgsn/electric-motor-temperature
-- **Giấy phép:** `CC BY-SA 4.0` (chi tiết trong [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
-- Có kèm script sinh dữ liệu tổng hợp kích thước lớn (`scripts/gen_large_synthetic.py`, sẽ bổ sung ở GĐ 1) để tái lập mà không cần tài khoản Kaggle.
+## Bộ dữ liệu (Bài A2)
+- Tên: SUSY (Supersymmetry), `5,000,000` dòng x `18` đặc trưng số liên tục (bỏ cột nhãn `0`, chuẩn hóa Z-score sang `.bin`).
+- Nguồn: https://www.kaggle.com/datasets/janus137/supersymmetry-dataset (giấy phép `CC BY 4.0`, chi tiết ở [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+- Mẫu nhỏ đi kèm: `data/sample/susy_sample.bin` (`2,000 x 18`, `288 KB`).
+- Chuẩn bị dữ liệu lớn (khi đã tải `SUSY.csv.gz` vào `data/raw/`): `python scripts/prepare_kaggle.py`. Nếu không dùng Kaggle, có thể sinh dữ liệu tổng hợp bằng `python scripts/gen_large_synthetic.py`.
 
-## Quy trình Git (3 nhánh: `main`, `duong`, `quynhanh`)
-1. Không push trực tiếp lên `main`; mỗi thành viên làm việc trên nhánh riêng (`duong` hoặc `quynhanh`).
-2. Sau mỗi 1–2 đầu việc nhỏ, mở Pull Request vào `main`, thành viên còn lại review và gộp bằng **Merge Commit** (không dùng Squash Merge để giữ nguyên lịch sử từng tài khoản).
-3. Chạy biên dịch và đo thực nghiệm trực tiếp trên môi trường **MSYS2 UCRT64 (`mingw32-make`)** ở trạng thái cắm nguồn AC và tắt các ứng dụng chạy nền nặng để giữ kết quả ổn định.
+## Biên dịch và kiểm thử
+Chạy trong MSYS2 UCRT64 (Windows) hoặc shell Linux có `g++` + OpenMP/OpenMPI (`make` thay cho `mingw32-make`):
 
-## Hướng dẫn tái lập
-*(Sẽ được cập nhật đầy đủ các lệnh `mingw32-make`, tải/tiền xử lý dữ liệu, chạy kiểm thử và tái tạo biểu đồ trong quá trình phát triển từ GĐ 1–GĐ 5.)*
+```bash
+mingw32-make all        # biên dịch seq, seq_simd, omp, mpi, debug
+mingw32-make test       # chạy unit/integration test C++ (gồm bản debug)
+mingw32-make test_mpi   # chạy kiểm thử MPI đa tiến trình
+mingw32-make clean      # xóa thư mục build/bin
+```
 
-### Affinity cho A1 trên Windows UCRT64
+Trên Linux / GitHub Actions CI, chạy thêm `make test_asan` (AddressSanitizer + UndefinedBehaviorSanitizer).
 
-Khi cấu hình A1 yêu cầu `OMP_PROC_BIND=close` và `OMP_PLACES=cores`, harness
-kiểm tra cấu hình có hiệu lực và mask CPU bằng một tiến trình thử `N=1` trước
-khi thu lượt đo. `libgomp` UCRT64 trên máy A1 hiện báo
-`Affinity not supported on this configuration`, nên preflight dừng lượt chạy.
+Kiểm thử Python:
 
-Nếu nhóm duyệt đo không ghim trên máy này, cấu hình shell UCRT64 như sau rồi
-truyền `--omp-env inherit` cho harness:
+```bash
+pip install -r requirements.txt
+python tests/test_plot_results.py
+python tests/test_kmeans_cli_and_bench.py
+```
+
+## Tái lập biểu đồ và đo đạc
+- Vẽ lại biểu đồ và bảng A2 từ số liệu có sẵn (không cần đo lại):
+
+```bash
+python scripts/plot_results.py   # xuất results/figures/a2_*.png và results/summary/a2_tables.md
+```
+
+- Với A1, dùng `python scripts/plot_results.py --a1-dir <a1-dir> --a1-output <out-dir>`. Khi chạy lại đo A1 (`scripts/run_a1_final_unified.py`) trên Windows UCRT64 mà `libgomp` báo `Affinity not supported on this configuration`, đặt trước trong shell UCRT64 rồi truyền `--omp-env inherit`:
 
 ```bash
 unset OMP_PLACES GOMP_CPU_AFFINITY
 export OMP_PROC_BIND=false
 ```
 
-CSV sẽ ghi `omp_proc_bind=false` và `omp_places=unset`. Dùng thư mục kết quả
-riêng cho loạt này và mô tả lịch chạy do Windows quyết định. Nếu bắt buộc dùng
-`close/cores`, cần một runtime hỗ trợ affinity, ưu tiên Linux native trên cùng
-máy A1 nếu khả thi, rồi kiểm tra mask trước khi đo.
-
-### Vẽ lại biểu đồ và bảng A2
-Từ số liệu đã đo trong `results/`, không cần chạy lại benchmark:
-
-```bash
-pip install -r requirements.txt
-python scripts/plot_results.py        # results/figures/a2_*.png và results/summary/a2_tables.md
-python tests/test_plot_results.py     # kiểm tra script vẽ
-```
+## Quy trình Git
+Nhóm làm việc trên 3 nhánh: `main`, `duong`, `quynhanh`. Thay đổi được phát triển trên nhánh riêng, review qua Pull Request và gộp vào `main`.
