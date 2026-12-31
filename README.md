@@ -1,6 +1,6 @@
 # Bài tập lớn Tính toán song song (TTSS 20261)
 
-Dự án học phần Tính toán song song (kỳ 2026.1), viết bằng C++17 + OpenMP kèm bản đối chiếu MPI (MS-MPI) trên Windows 11 (MSYS2 UCRT64 / MinGW-w64).
+Bài tập lớn học phần Tính toán song song (kỳ 2026.1), viết bằng C++17 + OpenMP kèm bản đối chiếu MPI (MS-MPI) trên Windows 11 (MSYS2 UCRT64 / MinGW-w64).
 
 - Bài A1: tính tích vô hướng 2 vector (`seq`, `seq_simd`, OpenMP `false_sharing`, `padded`, `reduction`, và `dot_mpi` dùng `MPI_Reduce`).
 - Bài A2: K-means song song (khởi tạo `Forgy` và `K-means++`, OpenMP `critical`, `atomic`, `thread_local`, `fused_padded_simd`, và `kmeans_mpi` dùng `MPI_Bcast` + `MPI_Allreduce`).
