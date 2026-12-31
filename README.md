@@ -26,7 +26,6 @@ Hai bài đo trên hai máy Windows 11 MSYS2 UCRT64 riêng biệt (không gộp 
 │   ├── sample/    # Dữ liệu mẫu nhỏ (susy_sample.bin và 2 mẫu tổng hợp)
 │   ├── raw/       # Dữ liệu gốc tải từ Kaggle (không commit)
 │   └── processed/ # Dữ liệu .bin đã chuẩn hóa (không commit)
-├── docs/          # Hợp đồng giao diện, thiết kế PCAM, hướng dẫn đóng góp
 ├── results/       # Kết quả A1 cuối (a1_final_7runs_*) và A2 (raw, summary, figures)
 ├── scripts/       # Script chuẩn bị dữ liệu, chạy benchmark A1/A2 và vẽ biểu đồ
 ├── src/
